@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Start BRCDAQdemo.Avalonia x64",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/BRCDAQdemo.Avalonia/bin/x64/Debug/net10.0/BRCDAQdemo.Avalonia.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/BRCDAQdemo.Avalonia",
+      "stopAtEntry": false,
+      "preLaunchTask": "build x64"
+    }
+  ]
+}

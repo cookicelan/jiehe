@@ -1,0 +1,248 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:BRCDAQdemo.Avalonia.Controls"
+        xmlns:converters="clr-namespace:BRCDAQdemo.Avalonia.Converters"
+        xmlns:brcsdk="clr-namespace:BRCDAQdemo.Core.Lib;assembly=BRCDAQdemo.Core"
+        x:Class="BRCDAQdemo.Avalonia.Views.ScopeWindow"
+        x:Name="Root"
+        Width="1360"
+        Height="780"
+        MinWidth="1080"
+        MinHeight="640"
+        Title="{Binding Title}">
+
+  <Window.Resources>
+    <converters:SampleRateConverter x:Key="SampleRateConverter" />
+    <converters:CurrentConverter x:Key="CurrentConverter" />
+    <converters:EnumConverter x:Key="EnumConverter" />
+    <converters:LampBrushConverter x:Key="ForwardLampBrushConverter" OnBrush="#28D17C" />
+    <converters:LampBrushConverter x:Key="ReverseLampBrushConverter" OnBrush="#FFB020" />
+  </Window.Resources>
+
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0"
+            Background="{DynamicResource SurfaceElevatedBrush}"
+            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+          <TextBlock Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource BrandPrimaryBrush}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+          <Button Classes="primary"
+                  Command="{Binding StartCommand}"
+                  IsEnabled="{Binding StartButtonEnabled}"
+                  Content="开始采集" />
+          <Button Command="{Binding StopCommand}"
+                  IsEnabled="{Binding StopButtonEnabled}"
+                  Content="停止采集" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <TabControl Grid.Row="1" Margin="14">
+      <TabItem Header="采集界面">
+        <Grid RowDefinitions="Auto,*" RowSpacing="12">
+          <Grid ColumnDefinitions="2*,Auto,Auto" ColumnSpacing="12">
+            <Border Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14">
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="设备状态" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="电机名字" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotorName}" MinWidth="260" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="信息栏" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+
+            <Border Grid.Column="1"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="18,10">
+              <StackPanel Spacing="6" HorizontalAlignment="Center">
+                <Border Width="38"
+                        Height="38"
+                        CornerRadius="19"
+                        Background="{Binding ForwardLampOn, Converter={StaticResource ForwardLampBrushConverter}}" />
+                <TextBlock Text="正转" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="18,10">
+              <StackPanel Spacing="6" HorizontalAlignment="Center">
+                <Border Width="38"
+                        Height="38"
+                        CornerRadius="19"
+                        Background="{Binding ReverseLampOn, Converter={StaticResource ReverseLampBrushConverter}}" />
+                <TextBlock Text="反转" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="*,260" ColumnSpacing="12">
+            <Border CornerRadius="8"
+                    ClipToBounds="True"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1">
+              <controls:AvaPlot Name="WavePlot" />
+            </Border>
+
+            <ScrollViewer Grid.Column="1">
+              <StackPanel Spacing="12">
+                <GroupBox Header="显示通道">
+                  <ItemsControl ItemsSource="{Binding ChannelProperties}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <CheckBox Content="{Binding Id, StringFormat=通道 {0}}"
+                                  IsChecked="{Binding ShowSignal}"
+                                  Margin="0,0,0,6" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </GroupBox>
+
+                <GroupBox Header="坐标轴">
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="8">
+                    <TextBlock Text="X下限" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Name="XAxisMinText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
+                    <TextBlock Grid.Row="1" Text="X上限" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Name="XAxisMaxText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
+                    <TextBlock Grid.Row="2" Text="Y下限" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Name="YAxisMinText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
+                    <TextBlock Grid.Row="3" Text="Y上限" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Name="YAxisMaxText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
+                    <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                      <Button Content="自动X轴" Click="AutoXAxis_Click" />
+                      <Button Grid.Column="1" Content="自动Y轴" Click="AutoYAxis_Click" />
+                    </Grid>
+                  </Grid>
+                </GroupBox>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="调试界面">
+        <Grid ColumnDefinitions="420,*" ColumnSpacing="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <GroupBox Header="采集卡连接">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <ComboBox ItemsSource="{Binding ModuleInfos}"
+                              SelectedItem="{Binding SelectedModule}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding DeviceId}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="1"
+                            Command="{Binding ScanAndConnectCommand}"
+                            IsEnabled="{Binding !Scanning}"
+                            Content="{Binding ScanButtonText}" />
+                    <Button Grid.Column="2"
+                            Command="{Binding ConnectSelectedModuleCommand}"
+                            IsEnabled="{Binding !Connecting}"
+                            Content="连接选中" />
+                  </Grid>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="采集设置">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10" IsEnabled="{Binding DebugSettingsEnabled}">
+                  <TextBlock Text="采样率" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1"
+                            ItemsSource="{Binding Device.ModuleInfo.SampleRateOptions}"
+                            SelectedItem="{Binding SelectedSampleRate}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource SampleRateConverter}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+
+                  <TextBlock Grid.Row="1" Text="每次读取点数" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PointCount}" />
+
+                  <TextBlock Grid.Row="2" Text="采集时间(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding AcquisitionSeconds}" />
+
+                  <TextBlock Grid.Row="3" Text="开始延时(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding StartDelaySeconds}" />
+
+                  <TextBlock Grid.Row="4" Text="正反转间隔(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ReverseIntervalSeconds}" />
+                </Grid>
+              </GroupBox>
+
+              <GroupBox Header="保存位置">
+                <TextBox Text="{Binding SaveFolder}" />
+              </GroupBox>
+
+              <GroupBox Header="通道与灵敏度">
+                <ItemsControl ItemsSource="{Binding ChannelProperties}" IsEnabled="{Binding DebugSettingsEnabled}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,12">
+                        <CheckBox Content="{Binding Id, StringFormat=通道 {0}}"
+                                  IsChecked="{Binding IsEnabled}"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="灵敏度(mV/g)" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="2" Text="{Binding SensitivityMvPerUnit}" />
+
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8">
+                          <RadioButton Content="DC"
+                                       IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.DC}}" />
+                          <RadioButton Content="AC"
+                                       IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.AC}}" />
+                          <ComboBox ItemsSource="{Binding DataContext.Device.ModuleInfo.CurrentOptions, ElementName=Root}"
+                                    SelectedItem="{Binding SelectedCurrent}"
+                                    Width="120">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource CurrentConverter}}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </GroupBox>
+
+              <Button Classes="primary"
+                      Command="{Binding SaveSettingsCommand}"
+                      Content="保存设置"
+                      HorizontalAlignment="Stretch" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <GroupBox Grid.Column="1" Header="日志信息">
+            <ListBox ItemsSource="{Binding Logs}" />
+          </GroupBox>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</Window>
