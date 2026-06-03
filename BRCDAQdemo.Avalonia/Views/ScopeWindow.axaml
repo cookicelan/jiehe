@@ -45,21 +45,25 @@
     <TabControl Grid.Row="1" Margin="14">
       <TabItem Header="采集界面">
         <Grid RowDefinitions="Auto,*" RowSpacing="12">
-          <Grid ColumnDefinitions="2*,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="2*,Auto,Auto,Auto" ColumnSpacing="12">
             <Border Background="{DynamicResource SurfaceCardBrush}"
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="14">
-              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="设备状态" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="电机名字" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotorName}" MinWidth="260" />
+                <Button Grid.Row="1" Grid.Column="2"
+                        Command="{Binding ToggleFileLabelCommand}"
+                        Content="{Binding ToggleFileLabelButtonText}"
+                        MinWidth="92" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="信息栏" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
               </Grid>
             </Border>
 
@@ -70,10 +74,7 @@
                     CornerRadius="8"
                     Padding="18,10">
               <StackPanel Spacing="6" HorizontalAlignment="Center">
-                <Border Width="38"
-                        Height="38"
-                        CornerRadius="19"
-                        Background="{Binding ForwardLampOn, Converter={StaticResource ForwardLampBrushConverter}}" />
+                <Border Width="38" Height="38" CornerRadius="19" Background="{Binding ForwardLampOn, Converter={StaticResource ForwardLampBrushConverter}}" />
                 <TextBlock Text="正转" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
@@ -85,12 +86,26 @@
                     CornerRadius="8"
                     Padding="18,10">
               <StackPanel Spacing="6" HorizontalAlignment="Center">
-                <Border Width="38"
-                        Height="38"
-                        CornerRadius="19"
-                        Background="{Binding ReverseLampOn, Converter={StaticResource ReverseLampBrushConverter}}" />
+                <Border Width="38" Height="38" CornerRadius="19" Background="{Binding ReverseLampOn, Converter={StaticResource ReverseLampBrushConverter}}" />
                 <TextBlock Text="反转" HorizontalAlignment="Center" />
               </StackPanel>
+            </Border>
+
+            <Border Grid.Column="3"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16,10"
+                    MinWidth="180">
+              <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="6" ColumnSpacing="10">
+                <TextBlock Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding InferenceResultText}" FontSize="22" FontWeight="Bold" />
+                <TextBlock Grid.Row="1" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding InferenceScoreText}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="2" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding InferenceThresholdText}" />
+              </Grid>
             </Border>
           </Grid>
 
@@ -156,24 +171,16 @@
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <Button Grid.Column="1"
-                            Command="{Binding ScanAndConnectCommand}"
-                            IsEnabled="{Binding !Scanning}"
-                            Content="{Binding ScanButtonText}" />
-                    <Button Grid.Column="2"
-                            Command="{Binding ConnectSelectedModuleCommand}"
-                            IsEnabled="{Binding !Connecting}"
-                            Content="连接选中" />
+                    <Button Grid.Column="1" Command="{Binding ScanAndConnectCommand}" IsEnabled="{Binding !Scanning}" Content="{Binding ScanButtonText}" />
+                    <Button Grid.Column="2" Command="{Binding ConnectSelectedModuleCommand}" IsEnabled="{Binding !Connecting}" Content="连接选中" />
                   </Grid>
                 </StackPanel>
               </GroupBox>
 
               <GroupBox Header="采集设置">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10" IsEnabled="{Binding DebugSettingsEnabled}">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10" IsEnabled="{Binding DebugSettingsEnabled}">
                   <TextBlock Text="采样率" VerticalAlignment="Center" />
-                  <ComboBox Grid.Column="1"
-                            ItemsSource="{Binding Device.ModuleInfo.SampleRateOptions}"
-                            SelectedItem="{Binding SelectedSampleRate}">
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding Device.ModuleInfo.SampleRateOptions}" SelectedItem="{Binding SelectedSampleRate}">
                     <ComboBox.ItemTemplate>
                       <DataTemplate>
                         <TextBlock Text="{Binding Converter={StaticResource SampleRateConverter}}" />
@@ -192,6 +199,9 @@
 
                   <TextBlock Grid.Row="4" Text="正反转间隔(秒)" VerticalAlignment="Center" />
                   <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ReverseIntervalSeconds}" />
+
+                  <TextBlock Grid.Row="5" Text="推理脚本" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding InferenceScriptOptions}" SelectedItem="{Binding SelectedInferenceScript}" />
                 </Grid>
               </GroupBox>
 
@@ -204,20 +214,14 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,12">
-                        <CheckBox Content="{Binding Id, StringFormat=通道 {0}}"
-                                  IsChecked="{Binding IsEnabled}"
-                                  VerticalAlignment="Center" />
+                        <CheckBox Content="{Binding Id, StringFormat=通道 {0}}" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="灵敏度(mV/g)" VerticalAlignment="Center" />
                         <TextBox Grid.Column="2" Text="{Binding SensitivityMvPerUnit}" />
 
                         <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8">
-                          <RadioButton Content="DC"
-                                       IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.DC}}" />
-                          <RadioButton Content="AC"
-                                       IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.AC}}" />
-                          <ComboBox ItemsSource="{Binding DataContext.Device.ModuleInfo.CurrentOptions, ElementName=Root}"
-                                    SelectedItem="{Binding SelectedCurrent}"
-                                    Width="120">
+                          <RadioButton Content="DC" IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.DC}}" />
+                          <RadioButton Content="AC" IsChecked="{Binding SelectedCoupling, Converter={StaticResource EnumConverter}, ConverterParameter={x:Static brcsdk:CouplingMode.AC}}" />
+                          <ComboBox ItemsSource="{Binding DataContext.Device.ModuleInfo.CurrentOptions, ElementName=Root}" SelectedItem="{Binding SelectedCurrent}" Width="120">
                             <ComboBox.ItemTemplate>
                               <DataTemplate>
                                 <TextBlock Text="{Binding Converter={StaticResource CurrentConverter}}" />
@@ -231,15 +235,19 @@
                 </ItemsControl>
               </GroupBox>
 
-              <Button Classes="primary"
-                      Command="{Binding SaveSettingsCommand}"
-                      Content="保存设置"
-                      HorizontalAlignment="Stretch" />
+              <Button Classes="primary" Command="{Binding SaveSettingsCommand}" Content="保存设置" HorizontalAlignment="Stretch" />
             </StackPanel>
           </ScrollViewer>
 
           <GroupBox Grid.Column="1" Header="日志信息">
-            <ListBox ItemsSource="{Binding Logs}" />
+            <ListBox ItemsSource="{Binding Logs}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </GroupBox>
         </Grid>
       </TabItem>

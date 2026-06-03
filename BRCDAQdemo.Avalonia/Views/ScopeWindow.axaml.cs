@@ -21,6 +21,7 @@ namespace BRCDAQdemo.Avalonia.Views;
 public partial class ScopeWindow : Window, IRenderable
 {
     private static readonly ScottPlot.Palettes.Category10 Palette = new();
+    private const int MaxDisplayPointsPerChannel = 20000;
     private readonly SemaphoreSlim _renderLock = new(1, 1);
     private readonly ScopeWindowViewModel _viewModel;
     private readonly CancellationTokenSource _windowCts = new();
@@ -52,6 +53,8 @@ public partial class ScopeWindow : Window, IRenderable
             bool connected = await _viewModel.AutoScanAndConnectAsync();
             if (!connected && !_closing && !_windowCts.IsCancellationRequested)
                 await ErrorDialog.ShowAsync(this, "采集卡已断联", "未扫描到可用采集卡，请检查 USB/网线、电源和驱动后在调试界面点击“扫描/重连”。");
+            else if (connected && !_closing && !_windowCts.IsCancellationRequested)
+                _ = _viewModel.PreloadInferenceServiceAsync();
         }
         catch (ObjectDisposedException)
         {
@@ -109,15 +112,11 @@ public partial class ScopeWindow : Window, IRenderable
                     continue;
 
                 double sensitivity = channel.SensitivityMvPerUnit <= 0 ? 1 : channel.SensitivityMvPerUnit;
-                double[] data = block.Points.Slice(i * pointCountPerChannel, pointCountPerChannel).ToArray();
-                if (!block.ValuesAreScaled)
-                {
-                    for (int j = 0; j < data.Length; j++)
-                        data[j] /= sensitivity;
-                }
+                int step = Math.Max(1, pointCountPerChannel / MaxDisplayPointsPerChannel);
+                double[] data = CreateDisplayData(block.Points.Slice(i * pointCountPerChannel, pointCountPerChannel), step, sensitivity, block.ValuesAreScaled);
 
                 var adapter = new MemoryReadOnlyListAdapter<double>(data);
-                var signal = new Signal(new SignalSourceDouble(adapter, 1.0 / block.SampleRate));
+                var signal = new Signal(new SignalSourceDouble(adapter, step / block.SampleRate));
                 signal.LineStyle.Color = Palette.GetColor(i);
                 signal.MarkerStyle.IsVisible = false;
 
@@ -173,6 +172,18 @@ public partial class ScopeWindow : Window, IRenderable
         {
             _renderLock.Release();
         }
+    }
+
+    private static double[] CreateDisplayData(Memory<double> source, int step, double sensitivity, bool valuesAreScaled)
+    {
+        int displayLength = (source.Length + step - 1) / step;
+        var data = new double[displayLength];
+        var span = source.Span;
+
+        for (int i = 0, j = 0; i < span.Length; i += step, j++)
+            data[j] = valuesAreScaled ? span[i] : span[i] / sensitivity;
+
+        return data;
     }
 
     private void AxisTextBox_LostFocus(object? sender, RoutedEventArgs e)
@@ -293,7 +304,7 @@ public partial class ScopeWindow : Window, IRenderable
 
         Task.Run(async () =>
         {
-            await Task.Delay(1500);
+            await Task.Delay(3000);
             try
             {
                 Environment.Exit(0);

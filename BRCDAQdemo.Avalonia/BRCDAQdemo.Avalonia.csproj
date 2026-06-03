@@ -27,4 +27,12 @@
   <ItemGroup>
     <ProjectReference Include="..\BRCDAQdemo.Core\BRCDAQdemo.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\63_TDMS_ch1_OK_NG_便携推理包\**\*">
+      <Link>InferencePackage\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
 </Project>

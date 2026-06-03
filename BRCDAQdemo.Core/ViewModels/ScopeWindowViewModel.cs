@@ -8,6 +8,8 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
@@ -50,12 +52,14 @@ namespace BRCDAQdemo.Core.ViewModels
     public sealed class AcquisitionSettings
     {
         public string MotorName { get; set; } = "Motor001";
+        public string FileLabelStatus { get; set; } = "OK";
         public string SaveFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BRCMotorData");
         public double SelectedSampleRate { get; set; }
         public int PointCount { get; set; } = 1024;
         public int AcquisitionSeconds { get; set; } = 5;
         public int StartDelaySeconds { get; set; }
         public int ReverseIntervalSeconds { get; set; } = 10;
+        public string InferenceScriptFileName { get; set; } = ScopeWindowViewModel.BalancedBestScript;
         public List<ChannelSettings> Channels { get; set; } = new List<ChannelSettings>();
     }
 
@@ -71,11 +75,18 @@ namespace BRCDAQdemo.Core.ViewModels
 
     public partial class ScopeWindowViewModel : ObservableObject, IDisposable
     {
+        public const string BalancedBestScript = "infer_tdms_ch1_pair_balanced_best.py";
+        public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
+
         private readonly string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.xml");
+        private readonly string _logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", DateTime.Now.ToString("yyyyMMdd") + ".log");
         private BrcDevice _device;
         private CancellationTokenSource _startCts;
         private bool _disposed;
         private AcquisitionSettings _loadedSettings;
+        private Process _inferenceProcess;
+        private string _inferenceProcessPackageDir;
+        private readonly SemaphoreSlim _inferenceLock = new SemaphoreSlim(1, 1);
 
         public ScopeWindowViewModel()
         {
@@ -108,6 +119,16 @@ namespace BRCDAQdemo.Core.ViewModels
         public bool IsConnected => Device != null;
         public string ConnectionText => Device == null ? "采集卡已断联" : "已连接：" + Device.ModuleInfo.ProductName + " / " + Device.ModuleInfo.DeviceId;
         public bool DebugSettingsEnabled => Device != null && !Started;
+        public bool StartButtonEnabled => Device != null && !Started;
+        public bool StopButtonEnabled => Started;
+        public string ScanButtonText => Scanning ? "扫描中..." : "扫描/重连";
+        public string ToggleFileLabelButtonText => "标签：" + FileLabelStatus;
+
+        public ObservableCollection<string> InferenceScriptOptions { get; } = new ObservableCollection<string>
+        {
+            BalancedBestScript,
+            NgZeroMissScript
+        };
 
         [ObservableProperty]
         private ObservableCollection<ModuleInfo> moduleInfos = new ObservableCollection<ModuleInfo>();
@@ -123,8 +144,6 @@ namespace BRCDAQdemo.Core.ViewModels
         [NotifyPropertyChangedFor(nameof(DebugSettingsEnabled))]
         private bool connecting;
 
-        public string ScanButtonText => Scanning ? "扫描中..." : "扫描/重连";
-
         [ObservableProperty]
         private ObservableCollection<ChannelProperty> channelProperties = new ObservableCollection<ChannelProperty>();
 
@@ -133,6 +152,10 @@ namespace BRCDAQdemo.Core.ViewModels
 
         [ObservableProperty]
         private string motorName = "Motor001";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ToggleFileLabelButtonText))]
+        private string fileLabelStatus = "OK";
 
         [ObservableProperty]
         private string saveFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BRCMotorData");
@@ -167,8 +190,20 @@ namespace BRCDAQdemo.Core.ViewModels
         [ObservableProperty]
         private bool reverseLampOn;
 
-        public bool StartButtonEnabled => Device != null && !Started;
-        public bool StopButtonEnabled => Started;
+        [ObservableProperty]
+        private string inferenceResultText = "--";
+
+        [ObservableProperty]
+        private string inferenceScoreText = "--";
+
+        [ObservableProperty]
+        private string inferenceThresholdText = "--";
+
+        [ObservableProperty]
+        private bool inferenceBusy;
+
+        [ObservableProperty]
+        private string selectedInferenceScript = BalancedBestScript;
 
         public partial class ChannelProperty : ObservableObject
         {
@@ -212,56 +247,34 @@ namespace BRCDAQdemo.Core.ViewModels
             return await ScanAndConnectAsync(true);
         }
 
+        public async Task PreloadInferenceServiceAsync()
+        {
+            if (_disposed)
+                return;
+
+            try
+            {
+                string packageDir = ResolveInferencePackageDirectory();
+                await _inferenceLock.WaitAsync();
+                try
+                {
+                    await EnsureInferenceProcessAsync(packageDir, CancellationToken.None);
+                }
+                finally
+                {
+                    _inferenceLock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                AddLog("推理服务预加载失败：" + ex.Message);
+            }
+        }
+
         [RelayCommand]
         private async Task ScanAndConnectAsync()
         {
             await ScanAndConnectAsync(false);
-        }
-
-        private async Task<bool> ScanAndConnectAsync(bool autoSelectFirst)
-        {
-            if (_disposed)
-                return false;
-
-            if (Scanning || Connecting)
-                return Device != null;
-
-            Scanning = true;
-            StatusMessage = "正在扫描采集卡";
-            AddLog("开始扫描采集卡。");
-
-            List<ModuleInfo> modules;
-            try
-            {
-                modules = await Task.Run(() => BRCSDK.ScanModules());
-            }
-            catch (Exception ex)
-            {
-                if (_disposed)
-                    return false;
-
-                Scanning = false;
-                StatusMessage = "采集卡已断联";
-                AddLog("扫描失败：" + ex.Message);
-                return false;
-            }
-
-            if (_disposed)
-                return false;
-
-            ModuleInfos = new ObservableCollection<ModuleInfo>(modules);
-            Scanning = false;
-
-            if (ModuleInfos.Count == 0)
-            {
-                DisconnectCurrentDevice();
-                StatusMessage = "采集卡已断联";
-                AddLog("未扫描到采集卡。");
-                return false;
-            }
-
-            SelectedModule = autoSelectFirst || SelectedModule == null ? ModuleInfos.First() : SelectedModule;
-            return await ConnectSelectedModuleAsync();
         }
 
         [RelayCommand]
@@ -323,30 +336,10 @@ namespace BRCDAQdemo.Core.ViewModels
             AddLog("设置已保存：" + _settingsPath);
         }
 
-        private void InitializeDeviceChannels(BrcDevice device)
+        [RelayCommand]
+        private void ToggleFileLabel()
         {
-            if (_loadedSettings.SelectedSampleRate > 0 && device.ModuleInfo.SampleRateOptions.Contains(_loadedSettings.SelectedSampleRate))
-                SelectedSampleRate = _loadedSettings.SelectedSampleRate;
-            else
-                SelectedSampleRate = device.ModuleInfo.SampleRateOptions.FirstOrDefault();
-
-            PointCount = Math.Max(1, _loadedSettings.PointCount);
-
-            ChannelProperties.Clear();
-            for (int i = 0; i < device.ModuleInfo.ChannelCount; i++)
-            {
-                int channelId = i + 1;
-                ChannelSettings saved = _loadedSettings.Channels.FirstOrDefault(c => c.Id == channelId);
-                ChannelProperties.Add(new ChannelProperty
-                {
-                    Id = channelId,
-                    IsEnabled = saved == null ? channelId == 1 : saved.IsEnabled,
-                    ShowSignal = saved == null ? channelId == 1 : saved.ShowSignal,
-                    SensitivityMvPerUnit = saved == null ? 100 : saved.SensitivityMvPerUnit,
-                    SelectedCoupling = SelectDefaultCoupling(device, saved),
-                    SelectedCurrent = SelectDefaultCurrent(device, saved)
-                });
-            }
+            FileLabelStatus = string.Equals(FileLabelStatus, "OK", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK";
         }
 
         [RelayCommand]
@@ -368,6 +361,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
             Directory.CreateDirectory(SaveFolder);
             SaveSettingsToDisk(CreateSettingsSnapshot());
+            ResetInferenceResult();
             _startCts = new CancellationTokenSource();
             Started = true;
             ForwardLampOn = false;
@@ -379,13 +373,15 @@ namespace BRCDAQdemo.Core.ViewModels
                 if (StartDelaySeconds > 0)
                     await CountDownAsync(StartDelaySeconds, "等待采集开始", _startCts.Token);
 
-                await CaptureDirectionAsync(MotorDirection.Forward, _startCts.Token);
+                string forwardTdms = await CaptureDirectionAsync(MotorDirection.Forward, _startCts.Token);
 
                 ForwardLampOn = false;
                 if (ReverseIntervalSeconds > 0)
                     await CountDownAsync(ReverseIntervalSeconds, "等待切换反转", _startCts.Token);
 
-                await CaptureDirectionAsync(MotorDirection.Reverse, _startCts.Token);
+                string reverseTdms = await CaptureDirectionAsync(MotorDirection.Reverse, _startCts.Token);
+
+                await AnalyzeCapturedPairAsync(forwardTdms, reverseTdms, _startCts.Token);
 
                 StatusMessage = "采集完成";
                 AddLog("正转和反转采集完成。");
@@ -416,6 +412,78 @@ namespace BRCDAQdemo.Core.ViewModels
             SafeStopDevice();
         }
 
+        private async Task<bool> ScanAndConnectAsync(bool autoSelectFirst)
+        {
+            if (_disposed)
+                return false;
+
+            if (Scanning || Connecting)
+                return Device != null;
+
+            Scanning = true;
+            StatusMessage = "正在扫描采集卡";
+            AddLog("开始扫描采集卡。");
+
+            List<ModuleInfo> modules;
+            try
+            {
+                modules = await Task.Run(() => BRCSDK.ScanModules());
+            }
+            catch (Exception ex)
+            {
+                if (_disposed)
+                    return false;
+
+                Scanning = false;
+                StatusMessage = "采集卡已断联";
+                AddLog("扫描失败：" + ex.Message);
+                return false;
+            }
+
+            if (_disposed)
+                return false;
+
+            ModuleInfos = new ObservableCollection<ModuleInfo>(modules);
+            Scanning = false;
+
+            if (ModuleInfos.Count == 0)
+            {
+                DisconnectCurrentDevice();
+                StatusMessage = "采集卡已断联";
+                AddLog("未扫描到采集卡。");
+                return false;
+            }
+
+            SelectedModule = autoSelectFirst || SelectedModule == null ? ModuleInfos.First() : SelectedModule;
+            return await ConnectSelectedModuleAsync();
+        }
+
+        private void InitializeDeviceChannels(BrcDevice device)
+        {
+            if (_loadedSettings.SelectedSampleRate > 0 && device.ModuleInfo.SampleRateOptions.Contains(_loadedSettings.SelectedSampleRate))
+                SelectedSampleRate = _loadedSettings.SelectedSampleRate;
+            else
+                SelectedSampleRate = device.ModuleInfo.SampleRateOptions.FirstOrDefault();
+
+            PointCount = Math.Max(1, _loadedSettings.PointCount);
+
+            ChannelProperties.Clear();
+            for (int i = 0; i < device.ModuleInfo.ChannelCount; i++)
+            {
+                int channelId = i + 1;
+                ChannelSettings saved = _loadedSettings.Channels.FirstOrDefault(c => c.Id == channelId);
+                ChannelProperties.Add(new ChannelProperty
+                {
+                    Id = channelId,
+                    IsEnabled = saved == null ? channelId == 1 : saved.IsEnabled,
+                    ShowSignal = saved == null ? channelId == 1 : saved.ShowSignal,
+                    SensitivityMvPerUnit = saved == null ? 100 : saved.SensitivityMvPerUnit,
+                    SelectedCoupling = SelectDefaultCoupling(device, saved),
+                    SelectedCurrent = SelectDefaultCurrent(device, saved)
+                });
+            }
+        }
+
         private void ConfigureDevice()
         {
             AddLog("正在配置采集卡。");
@@ -442,7 +510,7 @@ namespace BRCDAQdemo.Core.ViewModels
             }
         }
 
-        private async Task CaptureDirectionAsync(MotorDirection direction, CancellationToken cancellationToken)
+        private async Task<string> CaptureDirectionAsync(MotorDirection direction, CancellationToken cancellationToken)
         {
             string directionText = direction == MotorDirection.Forward ? "正转" : "反转";
             ForwardLampOn = direction == MotorDirection.Forward;
@@ -453,8 +521,8 @@ namespace BRCDAQdemo.Core.ViewModels
             var activeChannels = ChannelProperties.Where(c => c.IsEnabled).ToList();
             var channelBuffers = activeChannels.Select(_ => new List<double>()).ToList();
             int allChannelCount = Device.ModuleInfo.ChannelCount;
-            int totalPointCount = Math.Max(1, PointCount) * allChannelCount;
-            DateTime endTime = DateTime.Now.AddSeconds(Math.Max(1, AcquisitionSeconds));
+            int targetPointCountPerChannel = Math.Max(1, (int)Math.Round(SelectedSampleRate * Math.Max(1, AcquisitionSeconds)));
+            int readPointCountPerChannel = Math.Max(1, PointCount);
             var renderTimer = Stopwatch.StartNew();
             TimeSpan renderInterval = TimeSpan.FromMilliseconds(500);
 
@@ -462,9 +530,13 @@ namespace BRCDAQdemo.Core.ViewModels
 
             try
             {
-                while (DateTime.Now < endTime)
+                while (channelBuffers.Count == 0 || channelBuffers[0].Count < targetPointCountPerChannel)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    int collectedPointCount = channelBuffers.Count == 0 ? 0 : channelBuffers[0].Count;
+                    int remainingPointCount = targetPointCountPerChannel - collectedPointCount;
+                    int currentReadPointCountPerChannel = Math.Min(readPointCountPerChannel, remainingPointCount);
+                    int totalPointCount = currentReadPointCountPerChannel * allChannelCount;
                     var points = ArrayPool<double>.Shared.Rent(totalPointCount);
                     try
                     {
@@ -479,8 +551,9 @@ namespace BRCDAQdemo.Core.ViewModels
                             renderTimer.Restart();
                         }
 
-                        int remaining = Math.Max(0, (int)Math.Ceiling((endTime - DateTime.Now).TotalSeconds));
-                        StatusMessage = directionText + "采集中，剩余 " + remaining + " 秒";
+                        int savedPointCount = channelBuffers.Count == 0 ? 0 : channelBuffers[0].Count;
+                        int remaining = Math.Max(0, targetPointCountPerChannel - savedPointCount);
+                        StatusMessage = directionText + "采集中，已采 " + savedPointCount + " / " + targetPointCountPerChannel + " 点，剩余约 " + (remaining / Math.Max(1, SelectedSampleRate)).ToString("0.0") + " 秒";
                     }
                     finally
                     {
@@ -498,6 +571,323 @@ namespace BRCDAQdemo.Core.ViewModels
             await FileWriter.WriteAsync(filePath, direction, MotorName, SelectedSampleRate, activeChannels, arrays, cancellationToken);
             await Renderer.Render(new AcquisitionBlock(activeChannels, BuildRenderBuffer(arrays), SelectedSampleRate, true));
             AddLog(directionText + "数据已保存：" + filePath);
+            return filePath;
+        }
+
+        private async Task AnalyzeCapturedPairAsync(string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            InferenceBusy = true;
+            InferenceResultText = "分析中";
+            InferenceScoreText = "--";
+            InferenceThresholdText = "--";
+
+            try
+            {
+                StatusMessage = "特征提取中";
+                AddLog("开始分析数据，正转：" + forwardTdms);
+                AddLog("开始分析数据，反转：" + reverseTdms);
+
+                string packageDir = ResolveInferencePackageDirectory();
+                string scriptPath = Path.Combine(packageDir, SelectedInferenceScript);
+                if (!File.Exists(scriptPath))
+                    throw new FileNotFoundException("未找到推理脚本", scriptPath);
+
+                StatusMessage = "模型推理中";
+                string output = await RunPythonInferenceAsync(packageDir, scriptPath, forwardTdms, reverseTdms, cancellationToken);
+                string error = ParseJsonString(output, "error");
+                if (!string.IsNullOrWhiteSpace(error))
+                    throw new InvalidOperationException(error);
+
+                string result = ParseJsonString(output, "result");
+                string score = ParseJsonNumber(output, "score");
+                string threshold = ParseJsonNumber(output, "threshold");
+                if (string.IsNullOrWhiteSpace(threshold))
+                    threshold = GetSelectedScriptThreshold();
+
+                InferenceResultText = string.IsNullOrWhiteSpace(result) ? "未知" : result;
+                InferenceScoreText = string.IsNullOrWhiteSpace(score) ? "--" : score;
+                InferenceThresholdText = string.IsNullOrWhiteSpace(threshold) ? "--" : threshold;
+
+                string resultWorkbookPath = Path.Combine(SaveFolder, "推理结果.xlsx");
+                XlsxResultWriter.AppendResult(resultWorkbookPath, BuildPairDataName(forwardTdms, reverseTdms), InferenceResultText, InferenceScoreText);
+                AddLog("推理结果已保存：" + resultWorkbookPath);
+
+                StatusMessage = "模型推理完成：" + InferenceResultText + "，分数 " + InferenceScoreText;
+                AddLog("模型推理完成：" + InferenceResultText + "，分数 " + InferenceScoreText + "，阈值 " + InferenceThresholdText);
+            }
+            catch (Exception ex)
+            {
+                InferenceResultText = "分析失败";
+                StatusMessage = "模型推理失败";
+                AddLog("模型推理失败：" + ex.Message);
+            }
+            finally
+            {
+                InferenceBusy = false;
+            }
+        }
+
+        private async Task<string> RunPythonInferenceAsync(string packageDir, string scriptPath, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            await _inferenceLock.WaitAsync(cancellationToken);
+            try
+            {
+                Process process = await EnsureInferenceProcessAsync(packageDir, cancellationToken);
+                string request = "{"
+                    + "\"script\":\"" + JsonEscape(Path.GetFileName(scriptPath)) + "\","
+                    + "\"forward_tdms\":\"" + JsonEscape(forwardTdms) + "\","
+                    + "\"reverse_tdms\":\"" + JsonEscape(reverseTdms) + "\","
+                    + "\"default_sample_rate\":" + SelectedSampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + "}";
+
+                await process.StandardInput.WriteLineAsync(request);
+                await process.StandardInput.FlushAsync();
+
+                string response = await ReadInferenceResponseAsync(process, cancellationToken);
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    ResetInferenceProcess();
+                    throw new InvalidOperationException("推理服务未返回结果。");
+                }
+
+                return response;
+            }
+            finally
+            {
+                _inferenceLock.Release();
+            }
+        }
+
+        private async Task<string> ReadInferenceResponseAsync(Process process, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                string line = await Task.Run(() => process.StandardOutput.ReadLine(), cancellationToken);
+                if (line == null)
+                    return string.Empty;
+
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("{") && (trimmed.IndexOf("\"result\"", StringComparison.OrdinalIgnoreCase) >= 0 || trimmed.IndexOf("\"error\"", StringComparison.OrdinalIgnoreCase) >= 0))
+                    return trimmed;
+
+                if (!string.IsNullOrWhiteSpace(trimmed))
+                    AddLog("推理服务输出：" + trimmed);
+            }
+        }
+
+        private async Task<Process> EnsureInferenceProcessAsync(string packageDir, CancellationToken cancellationToken)
+        {
+            if (_inferenceProcess != null && !_inferenceProcess.HasExited && string.Equals(_inferenceProcessPackageDir, packageDir, StringComparison.OrdinalIgnoreCase))
+                return _inferenceProcess;
+
+            ResetInferenceProcess();
+
+            string servicePath = Path.Combine(packageDir, "infer_service.py");
+            if (!File.Exists(servicePath))
+                throw new FileNotFoundException("未找到推理服务脚本", servicePath);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = "python",
+                Arguments = "-u " + Quote(servicePath),
+                WorkingDirectory = packageDir,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+            psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+
+            var process = new Process { StartInfo = psi };
+            process.ErrorDataReceived += (_, e) =>
+            {
+                if (!string.IsNullOrWhiteSpace(e.Data))
+                    AddLog("推理服务：" + e.Data);
+            };
+
+            process.Start();
+            process.BeginErrorReadLine();
+
+            string ready = await Task.Run(() => process.StandardOutput.ReadLine(), cancellationToken);
+            if (string.IsNullOrWhiteSpace(ready) || ready.IndexOf("\"ready\"", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                process.Kill();
+                throw new InvalidOperationException("推理服务启动失败：" + ready);
+            }
+
+            _inferenceProcess = process;
+            _inferenceProcessPackageDir = packageDir;
+            AddLog("推理服务已启动，模型已预加载。");
+            return process;
+        }
+
+        private void ResetInferenceProcess()
+        {
+            try
+            {
+                if (_inferenceProcess != null && !_inferenceProcess.HasExited)
+                {
+                    try
+                    {
+                        _inferenceProcess.StandardInput.WriteLine("{\"command\":\"quit\"}");
+                        _inferenceProcess.StandardInput.Flush();
+                    }
+                    catch
+                    {
+                    }
+
+                    if (!_inferenceProcess.WaitForExit(500))
+                        _inferenceProcess.Kill();
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                _inferenceProcess?.Dispose();
+                _inferenceProcess = null;
+                _inferenceProcessPackageDir = null;
+            }
+        }
+
+        private static string Quote(string value)
+        {
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
+
+        private static string JsonEscape(string value)
+        {
+            if (value == null)
+                return string.Empty;
+
+            var builder = new StringBuilder(value.Length);
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '\\':
+                        builder.Append("\\\\");
+                        break;
+                    case '"':
+                        builder.Append("\\\"");
+                        break;
+                    case '\r':
+                        builder.Append("\\r");
+                        break;
+                    case '\n':
+                        builder.Append("\\n");
+                        break;
+                    case '\t':
+                        builder.Append("\\t");
+                        break;
+                    default:
+                        if (c < 32 || c > 126)
+                            builder.Append("\\u").Append(((int)c).ToString("x4"));
+                        else
+                            builder.Append(c);
+                        break;
+                }
+            }
+
+            return builder.ToString();
+        }
+
+        private string ResolveInferencePackageDirectory()
+        {
+            var candidates = new List<string>
+            {
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "InferencePackage"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "63_TDMS_ch1_OK_NG_便携推理包"),
+                Path.Combine(Environment.CurrentDirectory, "63_TDMS_ch1_OK_NG_便携推理包")
+            };
+
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+            {
+                candidates.Add(Path.Combine(dir, "63_TDMS_ch1_OK_NG_便携推理包"));
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, BalancedBestScript)) && File.Exists(Path.Combine(d, NgZeroMissScript)));
+            if (found == null)
+                throw new DirectoryNotFoundException("未找到推理包目录，请确认 63_TDMS_ch1_OK_NG_便携推理包 或 InferencePackage 在程序目录附近。");
+
+            return found;
+        }
+
+        private static string ParseInferenceResult(string output)
+        {
+            foreach (Match match in Regex.Matches(output, @"(?im)^[^\r\n:：]*[:：]\s*(OK|NG)\s*$"))
+                return match.Groups[1].Value;
+
+            Match fallback = Regex.Match(output, @"\b(OK|NG)\b");
+            return fallback.Success ? fallback.Groups[1].Value : string.Empty;
+        }
+
+        private static string ParseFirstNumberAfter(string output, string marker)
+        {
+            Match match = Regex.Match(output, marker + @".*?([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            return match.Success ? match.Groups[1].Value : string.Empty;
+        }
+
+        private static string ParseThreshold(string output)
+        {
+            foreach (string line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (line.IndexOf("SVM", StringComparison.OrdinalIgnoreCase) >= 0)
+                    continue;
+
+                if (line.Contains("阈") || line.Contains("threshold") || line.Contains("闃"))
+                {
+                    Match match = Regex.Match(line, @"([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)");
+                    if (match.Success)
+                        return match.Groups[1].Value;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static string ParseJsonString(string json, string propertyName)
+        {
+            Match match = Regex.Match(json, "\"" + Regex.Escape(propertyName) + "\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"");
+            return match.Success ? JsonUnescape(match.Groups[1].Value) : string.Empty;
+        }
+
+        private static string ParseJsonNumber(string json, string propertyName)
+        {
+            Match match = Regex.Match(json, "\"" + Regex.Escape(propertyName) + "\"\\s*:\\s*([-+]?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)");
+            return match.Success ? match.Groups[1].Value : string.Empty;
+        }
+
+        private static string JsonUnescape(string value)
+        {
+            return value
+                .Replace("\\\"", "\"")
+                .Replace("\\\\", "\\")
+                .Replace("\\n", "\n")
+                .Replace("\\r", "\r")
+                .Replace("\\t", "\t");
+        }
+
+        private string GetSelectedScriptThreshold()
+        {
+            return string.Equals(SelectedInferenceScript, NgZeroMissScript, StringComparison.OrdinalIgnoreCase)
+                ? "-0.02538463467964203"
+                : "0.5";
+        }
+
+        private void ResetInferenceResult()
+        {
+            InferenceResultText = "--";
+            InferenceScoreText = "--";
+            InferenceThresholdText = "--";
+            InferenceBusy = false;
         }
 
         private static Memory<double> BuildRenderBuffer(IReadOnlyList<double[]> channelData)
@@ -541,8 +931,31 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             string suffix = direction == MotorDirection.Forward ? "正转" : "反转";
             string safeName = SanitizeFileName(string.IsNullOrWhiteSpace(MotorName) ? "Motor" : MotorName.Trim());
+            string label = SanitizeFileName(string.Equals(FileLabelStatus, "NG", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK");
             string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            return Path.Combine(SaveFolder, safeName + "_" + suffix + "_" + timestamp + ".tdms");
+            return Path.Combine(SaveFolder, label + "_" + safeName + "_" + suffix + "_" + timestamp + ".tdms");
+        }
+
+        private string BuildPairDataName(string forwardTdms, string reverseTdms)
+        {
+            string safeName = SanitizeFileName(string.IsNullOrWhiteSpace(MotorName) ? "Motor" : MotorName.Trim());
+            string label = SanitizeFileName(string.Equals(FileLabelStatus, "NG", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK");
+            string forwardTimestamp = ExtractFileTimestamp(forwardTdms);
+            string reverseTimestamp = ExtractFileTimestamp(reverseTdms);
+
+            if (!string.IsNullOrWhiteSpace(forwardTimestamp) && !string.IsNullOrWhiteSpace(reverseTimestamp))
+                return label + "_" + safeName + "_" + forwardTimestamp + "_" + reverseTimestamp;
+
+            string forwardName = Path.GetFileNameWithoutExtension(forwardTdms);
+            string reverseName = Path.GetFileNameWithoutExtension(reverseTdms);
+            return forwardName + " + " + reverseName;
+        }
+
+        private static string ExtractFileTimestamp(string filePath)
+        {
+            string fileName = Path.GetFileNameWithoutExtension(filePath);
+            Match match = Regex.Match(fileName ?? string.Empty, @"(\d{8}_\d{6})$");
+            return match.Success ? match.Groups[1].Value : string.Empty;
         }
 
         private static string SanitizeFileName(string fileName)
@@ -555,12 +968,14 @@ namespace BRCDAQdemo.Core.ViewModels
         private void ApplyGeneralSettings(AcquisitionSettings settings)
         {
             MotorName = string.IsNullOrWhiteSpace(settings.MotorName) ? "Motor001" : settings.MotorName;
+            FileLabelStatus = string.Equals(settings.FileLabelStatus, "NG", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK";
             SaveFolder = string.IsNullOrWhiteSpace(settings.SaveFolder) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BRCMotorData") : settings.SaveFolder;
             SelectedSampleRate = settings.SelectedSampleRate;
             PointCount = Math.Max(1, settings.PointCount);
             AcquisitionSeconds = Math.Max(1, settings.AcquisitionSeconds);
             StartDelaySeconds = Math.Max(0, settings.StartDelaySeconds);
             ReverseIntervalSeconds = Math.Max(0, settings.ReverseIntervalSeconds);
+            SelectedInferenceScript = InferenceScriptOptions.Contains(settings.InferenceScriptFileName) ? settings.InferenceScriptFileName : BalancedBestScript;
         }
 
         private AcquisitionSettings CreateSettingsSnapshot()
@@ -568,12 +983,14 @@ namespace BRCDAQdemo.Core.ViewModels
             return new AcquisitionSettings
             {
                 MotorName = MotorName,
+                FileLabelStatus = FileLabelStatus,
                 SaveFolder = SaveFolder,
                 SelectedSampleRate = SelectedSampleRate,
                 PointCount = PointCount,
                 AcquisitionSeconds = AcquisitionSeconds,
                 StartDelaySeconds = StartDelaySeconds,
                 ReverseIntervalSeconds = ReverseIntervalSeconds,
+                InferenceScriptFileName = SelectedInferenceScript,
                 Channels = ChannelProperties.Select(c => new ChannelSettings
                 {
                     Id = c.Id,
@@ -663,8 +1080,18 @@ namespace BRCDAQdemo.Core.ViewModels
             }
             catch (Exception ex)
             {
-                AddLog("停止采集卡时出现异常：" + ex.Message);
+                if (!IsIgnorableStopException(ex))
+                    AddLog("停止采集卡时出现异常：" + ex.Message);
             }
+        }
+
+        private static bool IsIgnorableStopException(Exception ex)
+        {
+            string text = ex.ToString();
+            return text.IndexOf("disposed", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("WinUsb_FreeSafeHandle", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("SafeHandle", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("task was canceled", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private void AddLog(string message)
@@ -672,9 +1099,19 @@ namespace BRCDAQdemo.Core.ViewModels
             if (_disposed)
                 return;
 
-            Logs.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+            string line = DateTime.Now.ToString("HH:mm:ss") + "  " + message;
+            Logs.Add(line);
             if (Logs.Count > 1000)
                 Logs.RemoveAt(0);
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_logPath));
+                File.AppendAllText(_logPath, line + Environment.NewLine, Encoding.UTF8);
+            }
+            catch
+            {
+            }
         }
 
         public void Dispose()
@@ -684,6 +1121,8 @@ namespace BRCDAQdemo.Core.ViewModels
 
             _disposed = true;
             _startCts?.Cancel();
+            ResetInferenceProcess();
+            _inferenceLock.Dispose();
             SafeStopDevice();
             DisconnectCurrentDevice();
             GC.SuppressFinalize(this);
