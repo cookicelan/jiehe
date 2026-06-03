@@ -15,6 +15,7 @@
     <converters:SampleRateConverter x:Key="SampleRateConverter" />
     <converters:CurrentConverter x:Key="CurrentConverter" />
     <converters:EnumConverter x:Key="EnumConverter" />
+    <converters:ImagePathConverter x:Key="ImagePathConverter" />
     <converters:LampBrushConverter x:Key="ForwardLampBrushConverter" OnBrush="#28D17C" />
     <converters:LampBrushConverter x:Key="ReverseLampBrushConverter" OnBrush="#FFB020" />
   </Window.Resources>
@@ -45,7 +46,7 @@
     <TabControl Grid.Row="1" Margin="14">
       <TabItem Header="采集界面">
         <Grid RowDefinitions="Auto,*" RowSpacing="12">
-          <Grid ColumnDefinitions="2*,Auto,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="2*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <Border Background="{DynamicResource SurfaceCardBrush}"
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
@@ -97,26 +98,64 @@
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="16,10"
-                    MinWidth="180">
-              <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="6" ColumnSpacing="10">
-                <TextBlock Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Column="1" Text="{Binding InferenceResultText}" FontSize="22" FontWeight="Bold" />
-                <TextBlock Grid.Row="1" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding InferenceScoreText}" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="2" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding InferenceThresholdText}" />
+                    MinWidth="240">
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
+                <TextBlock Grid.ColumnSpan="2" Text="较严格模型" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NgZeroMissInferenceResultText}" FontSize="22" FontWeight="Bold" />
+                <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NgZeroMissInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NgZeroMissInferenceThresholdText}" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+
+            <Border Grid.Column="4"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16,10"
+                    MinWidth="240">
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
+                <TextBlock Grid.ColumnSpan="2" Text="平衡模型" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestInferenceResultText}" FontSize="22" FontWeight="Bold" />
+                <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BalancedBestInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BalancedBestInferenceThresholdText}" TextWrapping="Wrap" />
               </Grid>
             </Border>
           </Grid>
 
           <Grid Grid.Row="1" ColumnDefinitions="*,260" ColumnSpacing="12">
-            <Border CornerRadius="8"
-                    ClipToBounds="True"
-                    Background="{DynamicResource SurfaceCardBrush}"
-                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                    BorderThickness="1">
-              <controls:AvaPlot Name="WavePlot" />
-            </Border>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <Border CornerRadius="8"
+                      ClipToBounds="True"
+                      Background="{DynamicResource SurfaceCardBrush}"
+                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                      BorderThickness="1">
+                <controls:AvaPlot Name="WavePlot" />
+              </Border>
+
+              <Border Grid.Column="1"
+                      CornerRadius="8"
+                      ClipToBounds="True"
+                      Background="{DynamicResource SurfaceCardBrush}"
+                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                      BorderThickness="1">
+                <Grid RowDefinitions="Auto,*">
+                  <TextBlock Text="Top8特征箱线图" Margin="10,8,10,4" FontWeight="SemiBold" />
+                  <Image Grid.Row="1"
+                         Source="{Binding Top8FeatureImagePath, Converter={StaticResource ImagePathConverter}}"
+                         Stretch="Uniform"
+                         Margin="10"
+                         DoubleTapped="Top8FeatureImage_DoubleTapped"
+                         ToolTip.Tip="双击打开大图" />
+                </Grid>
+              </Border>
+            </Grid>
 
             <ScrollViewer Grid.Column="1">
               <StackPanel Spacing="12">
@@ -178,7 +217,7 @@
               </GroupBox>
 
               <GroupBox Header="采集设置">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10" IsEnabled="{Binding DebugSettingsEnabled}">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10" IsEnabled="{Binding DebugSettingsEnabled}">
                   <TextBlock Text="采样率" VerticalAlignment="Center" />
                   <ComboBox Grid.Column="1" ItemsSource="{Binding Device.ModuleInfo.SampleRateOptions}" SelectedItem="{Binding SelectedSampleRate}">
                     <ComboBox.ItemTemplate>
@@ -200,8 +239,6 @@
                   <TextBlock Grid.Row="4" Text="正反转间隔(秒)" VerticalAlignment="Center" />
                   <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ReverseIntervalSeconds}" />
 
-                  <TextBlock Grid.Row="5" Text="推理脚本" VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding InferenceScriptOptions}" SelectedItem="{Binding SelectedInferenceScript}" />
                 </Grid>
               </GroupBox>
 

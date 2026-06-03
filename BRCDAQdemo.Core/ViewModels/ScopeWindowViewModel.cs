@@ -77,6 +77,7 @@ namespace BRCDAQdemo.Core.ViewModels
     {
         public const string BalancedBestScript = "infer_tdms_ch1_pair_balanced_best.py";
         public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
+        public const string Top8FeatureBoxplotScript = "plot_tdms_ch1_top8_feature_boxplots.py";
 
         private readonly string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.xml");
         private readonly string _logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", DateTime.Now.ToString("yyyyMMdd") + ".log");
@@ -123,12 +124,6 @@ namespace BRCDAQdemo.Core.ViewModels
         public bool StopButtonEnabled => Started;
         public string ScanButtonText => Scanning ? "扫描中..." : "扫描/重连";
         public string ToggleFileLabelButtonText => "标签：" + FileLabelStatus;
-
-        public ObservableCollection<string> InferenceScriptOptions { get; } = new ObservableCollection<string>
-        {
-            BalancedBestScript,
-            NgZeroMissScript
-        };
 
         [ObservableProperty]
         private ObservableCollection<ModuleInfo> moduleInfos = new ObservableCollection<ModuleInfo>();
@@ -191,19 +186,41 @@ namespace BRCDAQdemo.Core.ViewModels
         private bool reverseLampOn;
 
         [ObservableProperty]
-        private string inferenceResultText = "--";
+        private string ngZeroMissInferenceResultText = "--";
 
         [ObservableProperty]
-        private string inferenceScoreText = "--";
+        private string ngZeroMissInferenceScoreText = "--";
 
         [ObservableProperty]
-        private string inferenceThresholdText = "--";
+        private string ngZeroMissInferenceThresholdText = "--";
+
+        [ObservableProperty]
+        private string balancedBestInferenceResultText = "--";
+
+        [ObservableProperty]
+        private string balancedBestInferenceScoreText = "--";
+
+        [ObservableProperty]
+        private string balancedBestInferenceThresholdText = "--";
+
+        [ObservableProperty]
+        private string top8FeatureImagePath = string.Empty;
 
         [ObservableProperty]
         private bool inferenceBusy;
 
         [ObservableProperty]
         private string selectedInferenceScript = BalancedBestScript;
+
+        private sealed class InferenceRunResult
+        {
+            public string ScriptFileName { get; set; }
+            public string ResultText { get; set; } = "--";
+            public string ScoreText { get; set; } = "--";
+            public string ThresholdText { get; set; } = "--";
+            public bool Success { get; set; }
+            public string Error { get; set; } = string.Empty;
+        }
 
         public partial class ChannelProperty : ObservableObject
         {
@@ -577,9 +594,7 @@ namespace BRCDAQdemo.Core.ViewModels
         private async Task AnalyzeCapturedPairAsync(string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
         {
             InferenceBusy = true;
-            InferenceResultText = "分析中";
-            InferenceScoreText = "--";
-            InferenceThresholdText = "--";
+            SetAllInferenceResultsBusy();
 
             try
             {
@@ -588,36 +603,34 @@ namespace BRCDAQdemo.Core.ViewModels
                 AddLog("开始分析数据，反转：" + reverseTdms);
 
                 string packageDir = ResolveInferencePackageDirectory();
-                string scriptPath = Path.Combine(packageDir, SelectedInferenceScript);
-                if (!File.Exists(scriptPath))
-                    throw new FileNotFoundException("未找到推理脚本", scriptPath);
+                EnsureInferenceScriptExists(packageDir, NgZeroMissScript);
+                EnsureInferenceScriptExists(packageDir, BalancedBestScript);
 
                 StatusMessage = "模型推理中";
-                string output = await RunPythonInferenceAsync(packageDir, scriptPath, forwardTdms, reverseTdms, cancellationToken);
-                string error = ParseJsonString(output, "error");
-                if (!string.IsNullOrWhiteSpace(error))
-                    throw new InvalidOperationException(error);
+                InferenceRunResult[] results = await Task.WhenAll(
+                    RunInferenceScriptAsync(packageDir, NgZeroMissScript, forwardTdms, reverseTdms, cancellationToken),
+                    RunInferenceScriptAsync(packageDir, BalancedBestScript, forwardTdms, reverseTdms, cancellationToken));
 
-                string result = ParseJsonString(output, "result");
-                string score = ParseJsonNumber(output, "score");
-                string threshold = ParseJsonNumber(output, "threshold");
-                if (string.IsNullOrWhiteSpace(threshold))
-                    threshold = GetSelectedScriptThreshold();
+                InferenceRunResult ngZeroMiss = results.First(r => string.Equals(r.ScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase));
+                InferenceRunResult balancedBest = results.First(r => string.Equals(r.ScriptFileName, BalancedBestScript, StringComparison.OrdinalIgnoreCase));
+                ApplyInferenceResult(ngZeroMiss);
+                ApplyInferenceResult(balancedBest);
 
-                InferenceResultText = string.IsNullOrWhiteSpace(result) ? "未知" : result;
-                InferenceScoreText = string.IsNullOrWhiteSpace(score) ? "--" : score;
-                InferenceThresholdText = string.IsNullOrWhiteSpace(threshold) ? "--" : threshold;
+                SaveInferenceWorkbook(forwardTdms, reverseTdms);
+                await GenerateTop8FeatureImageAsync(packageDir, forwardTdms, reverseTdms, cancellationToken);
 
-                string resultWorkbookPath = Path.Combine(SaveFolder, "推理结果.xlsx");
-                XlsxResultWriter.AppendResult(resultWorkbookPath, BuildPairDataName(forwardTdms, reverseTdms), InferenceResultText, InferenceScoreText);
-                AddLog("推理结果已保存：" + resultWorkbookPath);
-
-                StatusMessage = "模型推理完成：" + InferenceResultText + "，分数 " + InferenceScoreText;
-                AddLog("模型推理完成：" + InferenceResultText + "，分数 " + InferenceScoreText + "，阈值 " + InferenceThresholdText);
+                bool allSuccess = ngZeroMiss.Success && balancedBest.Success;
+                StatusMessage = allSuccess ? "模型推理完成" : "模型推理完成，部分失败";
+                AddLog("NG零漏检脚本推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，阈值 " + NgZeroMissInferenceThresholdText);
+                AddLog("综合最优脚本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，阈值 " + BalancedBestInferenceThresholdText);
+                if (!ngZeroMiss.Success)
+                    AddLog("NG零漏检脚本推理失败：" + ngZeroMiss.Error);
+                if (!balancedBest.Success)
+                    AddLog("综合最优脚本推理失败：" + balancedBest.Error);
             }
             catch (Exception ex)
             {
-                InferenceResultText = "分析失败";
+                SetAllInferenceResultsFailed();
                 StatusMessage = "模型推理失败";
                 AddLog("模型推理失败：" + ex.Message);
             }
@@ -627,14 +640,184 @@ namespace BRCDAQdemo.Core.ViewModels
             }
         }
 
-        private async Task<string> RunPythonInferenceAsync(string packageDir, string scriptPath, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        private void SaveInferenceWorkbook(string forwardTdms, string reverseTdms)
+        {
+            try
+            {
+                string resultWorkbookPath = Path.Combine(SaveFolder, "推理结果.xlsx");
+                XlsxResultWriter.AppendResult(
+                    resultWorkbookPath,
+                    BuildPairDataName(forwardTdms, reverseTdms),
+                    NgZeroMissInferenceResultText,
+                    NgZeroMissInferenceScoreText,
+                    BalancedBestInferenceResultText,
+                    BalancedBestInferenceScoreText);
+                AddLog("推理结果已保存：" + resultWorkbookPath);
+            }
+            catch (Exception ex)
+            {
+                AddLog("推理结果表格保存失败：" + ex.Message);
+            }
+        }
+
+        private async Task GenerateTop8FeatureImageAsync(string packageDir, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            try
+            {
+                EnsureInferenceScriptExists(packageDir, Top8FeatureBoxplotScript);
+                StatusMessage = "生成Top8特征图中";
+                AddLog("开始生成Top8特征箱线图。");
+
+                string scriptPath = Path.Combine(packageDir, Top8FeatureBoxplotScript);
+                string arguments = "-u " + Quote(scriptPath)
+                    + " " + Quote(forwardTdms)
+                    + " " + Quote(reverseTdms)
+                    + " --output-dir " + Quote(SaveFolder)
+                    + " --default-sample-rate " + SelectedSampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                DateTime startedAtUtc = DateTime.UtcNow.AddSeconds(-1);
+                string output = await RunPythonProcessAsync(packageDir, arguments, cancellationToken);
+                string imagePath = FindLatestTop8FeatureImage(SaveFolder, startedAtUtc);
+                if (string.IsNullOrWhiteSpace(imagePath))
+                    imagePath = ParseSavedBoxplotPath(output);
+
+                if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+                    throw new InvalidOperationException("脚本已执行，但没有找到生成的箱线图PNG。");
+
+                Top8FeatureImagePath = imagePath;
+                AddLog("Top8特征箱线图已保存：" + imagePath);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AddLog("Top8特征箱线图生成失败：" + ex.Message);
+            }
+        }
+
+        private async Task<string> RunPythonProcessAsync(string workingDirectory, string arguments, CancellationToken cancellationToken)
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "python",
+                Arguments = arguments,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+            psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+
+            using (var process = new Process { StartInfo = psi })
+            using (cancellationToken.Register(() =>
+            {
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill();
+                }
+                catch
+                {
+                }
+            }))
+            {
+                var outputBuilder = new StringBuilder();
+                process.Start();
+                Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+                await Task.Run(() => process.WaitForExit(), cancellationToken);
+                string stdout = await stdoutTask;
+                string stderr = await stderrTask;
+
+                AppendPythonOutputLog(stdout, outputBuilder);
+                AppendPythonOutputLog(stderr, outputBuilder);
+
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException("Python脚本执行失败，退出码 " + process.ExitCode + "。" + Environment.NewLine + outputBuilder);
+
+                return outputBuilder.ToString();
+            }
+        }
+
+        private void AppendPythonOutputLog(string output, StringBuilder outputBuilder)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return;
+
+            outputBuilder.AppendLine(output);
+            foreach (string line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                AddLog("Top8特征图脚本：" + line);
+        }
+
+        private static string FindLatestTop8FeatureImage(string folder, DateTime minWriteTimeUtc)
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                return string.Empty;
+
+            return Directory.GetFiles(folder, "*_top8特征箱线图定位.png")
+                .Where(path => File.GetLastWriteTimeUtc(path) >= minWriteTimeUtc)
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault() ?? string.Empty;
+        }
+
+        private static string ParseSavedBoxplotPath(string output)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return string.Empty;
+
+            Match match = Regex.Match(output, @"已保存箱线图:\s*(.+?)(?:\r?\n|$)");
+            return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
+        }
+
+        private async Task<InferenceRunResult> RunInferenceScriptAsync(string packageDir, string scriptFileName, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            var runResult = new InferenceRunResult { ScriptFileName = scriptFileName };
+
+            try
+            {
+                string output = await RunPythonInferenceAsync(packageDir, scriptFileName, forwardTdms, reverseTdms, cancellationToken);
+                string error = ParseJsonString(output, "error");
+                if (!string.IsNullOrWhiteSpace(error))
+                    throw new InvalidOperationException(error);
+
+                string result = ParseJsonString(output, "result");
+                string score = ParseJsonNumber(output, "score");
+                string threshold = ParseJsonNumber(output, "threshold");
+                if (string.IsNullOrWhiteSpace(threshold))
+                    threshold = GetScriptThreshold(scriptFileName);
+
+                runResult.ResultText = string.IsNullOrWhiteSpace(result) ? "未知" : result;
+                runResult.ScoreText = string.IsNullOrWhiteSpace(score) ? "--" : score;
+                runResult.ThresholdText = string.IsNullOrWhiteSpace(threshold) ? "--" : threshold;
+                runResult.Success = true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                runResult.ResultText = "分析失败";
+                runResult.Error = ex.Message;
+            }
+
+            return runResult;
+        }
+
+        private async Task<string> RunPythonInferenceAsync(string packageDir, string scriptFileName, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
         {
             await _inferenceLock.WaitAsync(cancellationToken);
             try
             {
                 Process process = await EnsureInferenceProcessAsync(packageDir, cancellationToken);
                 string request = "{"
-                    + "\"script\":\"" + JsonEscape(Path.GetFileName(scriptPath)) + "\","
+                    + "\"script\":\"" + JsonEscape(scriptFileName) + "\","
                     + "\"forward_tdms\":\"" + JsonEscape(forwardTdms) + "\","
                     + "\"reverse_tdms\":\"" + JsonEscape(reverseTdms) + "\","
                     + "\"default_sample_rate\":" + SelectedSampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -656,6 +839,13 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 _inferenceLock.Release();
             }
+        }
+
+        private static void EnsureInferenceScriptExists(string packageDir, string scriptFileName)
+        {
+            string scriptPath = Path.Combine(packageDir, scriptFileName);
+            if (!File.Exists(scriptPath))
+                throw new FileNotFoundException("未找到推理脚本", scriptPath);
         }
 
         private async Task<string> ReadInferenceResponseAsync(Process process, CancellationToken cancellationToken)
@@ -875,18 +1065,57 @@ namespace BRCDAQdemo.Core.ViewModels
                 .Replace("\\t", "\t");
         }
 
-        private string GetSelectedScriptThreshold()
+        private static string GetScriptThreshold(string scriptFileName)
         {
-            return string.Equals(SelectedInferenceScript, NgZeroMissScript, StringComparison.OrdinalIgnoreCase)
+            return string.Equals(scriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase)
                 ? "-0.02538463467964203"
                 : "0.5";
         }
 
+        private void ApplyInferenceResult(InferenceRunResult result)
+        {
+            if (string.Equals(result.ScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase))
+            {
+                NgZeroMissInferenceResultText = result.ResultText;
+                NgZeroMissInferenceScoreText = result.ScoreText;
+                NgZeroMissInferenceThresholdText = result.ThresholdText;
+                return;
+            }
+
+            BalancedBestInferenceResultText = result.ResultText;
+            BalancedBestInferenceScoreText = result.ScoreText;
+            BalancedBestInferenceThresholdText = result.ThresholdText;
+        }
+
+        private void SetAllInferenceResultsBusy()
+        {
+            NgZeroMissInferenceResultText = "分析中";
+            NgZeroMissInferenceScoreText = "--";
+            NgZeroMissInferenceThresholdText = "--";
+            BalancedBestInferenceResultText = "分析中";
+            BalancedBestInferenceScoreText = "--";
+            BalancedBestInferenceThresholdText = "--";
+        }
+
+        private void SetAllInferenceResultsFailed()
+        {
+            NgZeroMissInferenceResultText = "分析失败";
+            NgZeroMissInferenceScoreText = "--";
+            NgZeroMissInferenceThresholdText = "--";
+            BalancedBestInferenceResultText = "分析失败";
+            BalancedBestInferenceScoreText = "--";
+            BalancedBestInferenceThresholdText = "--";
+        }
+
         private void ResetInferenceResult()
         {
-            InferenceResultText = "--";
-            InferenceScoreText = "--";
-            InferenceThresholdText = "--";
+            NgZeroMissInferenceResultText = "--";
+            NgZeroMissInferenceScoreText = "--";
+            NgZeroMissInferenceThresholdText = "--";
+            BalancedBestInferenceResultText = "--";
+            BalancedBestInferenceScoreText = "--";
+            BalancedBestInferenceThresholdText = "--";
+            Top8FeatureImagePath = string.Empty;
             InferenceBusy = false;
         }
 
@@ -975,7 +1204,7 @@ namespace BRCDAQdemo.Core.ViewModels
             AcquisitionSeconds = Math.Max(1, settings.AcquisitionSeconds);
             StartDelaySeconds = Math.Max(0, settings.StartDelaySeconds);
             ReverseIntervalSeconds = Math.Max(0, settings.ReverseIntervalSeconds);
-            SelectedInferenceScript = InferenceScriptOptions.Contains(settings.InferenceScriptFileName) ? settings.InferenceScriptFileName : BalancedBestScript;
+            SelectedInferenceScript = string.Equals(settings.InferenceScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase) ? NgZeroMissScript : BalancedBestScript;
         }
 
         private AcquisitionSettings CreateSettingsSnapshot()

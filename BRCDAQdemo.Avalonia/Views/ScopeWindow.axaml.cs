@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -218,6 +219,25 @@ public partial class ScopeWindow : Window, IRenderable
 
         if (point.X <= edgeSize)
             FocusAxisTextBox(point.Y > WavePlot.Bounds.Height / 2 ? YAxisMinText : YAxisMaxText);
+    }
+
+    private void Top8FeatureImage_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        string imagePath = _viewModel.Top8FeatureImagePath;
+        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = imagePath,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+        }
     }
 
     private static void FocusAxisTextBox(TextBox textBox)
