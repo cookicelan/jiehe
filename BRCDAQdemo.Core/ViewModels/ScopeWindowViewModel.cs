@@ -78,6 +78,7 @@ namespace BRCDAQdemo.Core.ViewModels
         public const string BalancedBestScript = "infer_tdms_ch1_pair_balanced_best.py";
         public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
         public const string Top8FeatureBoxplotScript = "plot_tdms_ch1_top8_feature_boxplots.py";
+        public const string RtdetrPipelineScript = "tdms_ch1_stft_rtdetr_full_pipeline.py";
 
         private readonly string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.xml");
         private readonly string _logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", DateTime.Now.ToString("yyyyMMdd") + ".log");
@@ -207,6 +208,21 @@ namespace BRCDAQdemo.Core.ViewModels
         private string top8FeatureImagePath = string.Empty;
 
         [ObservableProperty]
+        private string rtdetrInferenceResultText = "--";
+
+        [ObservableProperty]
+        private string rtdetrForwardResultText = "--";
+
+        [ObservableProperty]
+        private string rtdetrReverseResultText = "--";
+
+        [ObservableProperty]
+        private string rtdetrForwardImagePath = string.Empty;
+
+        [ObservableProperty]
+        private string rtdetrReverseImagePath = string.Empty;
+
+        [ObservableProperty]
         private bool inferenceBusy;
 
         [ObservableProperty]
@@ -218,6 +234,15 @@ namespace BRCDAQdemo.Core.ViewModels
             public string ResultText { get; set; } = "--";
             public string ScoreText { get; set; } = "--";
             public string ThresholdText { get; set; } = "--";
+            public bool Success { get; set; }
+            public string Error { get; set; } = string.Empty;
+        }
+
+        private sealed class RtdetrRunResult
+        {
+            public MotorDirection Direction { get; set; }
+            public string ResultText { get; set; } = "--";
+            public string ImagePath { get; set; } = string.Empty;
             public bool Success { get; set; }
             public string Error { get; set; } = string.Empty;
         }
@@ -616,13 +641,15 @@ namespace BRCDAQdemo.Core.ViewModels
                 ApplyInferenceResult(ngZeroMiss);
                 ApplyInferenceResult(balancedBest);
 
-                SaveInferenceWorkbook(forwardTdms, reverseTdms);
                 await GenerateTop8FeatureImageAsync(packageDir, forwardTdms, reverseTdms, cancellationToken);
+                await RunRtdetrInferenceAsync(forwardTdms, reverseTdms, cancellationToken);
+                SaveInferenceWorkbook(forwardTdms, reverseTdms);
 
-                bool allSuccess = ngZeroMiss.Success && balancedBest.Success;
+                bool allSuccess = ngZeroMiss.Success && balancedBest.Success && !string.Equals(RtdetrInferenceResultText, "分析失败", StringComparison.OrdinalIgnoreCase);
                 StatusMessage = allSuccess ? "模型推理完成" : "模型推理完成，部分失败";
                 AddLog("NG零漏检脚本推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，阈值 " + NgZeroMissInferenceThresholdText);
                 AddLog("综合最优脚本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，阈值 " + BalancedBestInferenceThresholdText);
+                AddLog("RT-DETR时频图推理完成：" + RtdetrInferenceResultText + "，正转 " + RtdetrForwardResultText + "，反转 " + RtdetrReverseResultText);
                 if (!ngZeroMiss.Success)
                     AddLog("NG零漏检脚本推理失败：" + ngZeroMiss.Error);
                 if (!balancedBest.Success)
@@ -651,7 +678,10 @@ namespace BRCDAQdemo.Core.ViewModels
                     NgZeroMissInferenceResultText,
                     NgZeroMissInferenceScoreText,
                     BalancedBestInferenceResultText,
-                    BalancedBestInferenceScoreText);
+                    BalancedBestInferenceScoreText,
+                    RtdetrInferenceResultText,
+                    RtdetrForwardResultText,
+                    RtdetrReverseResultText);
                 AddLog("推理结果已保存：" + resultWorkbookPath);
             }
             catch (Exception ex)
@@ -697,7 +727,101 @@ namespace BRCDAQdemo.Core.ViewModels
             }
         }
 
-        private async Task<string> RunPythonProcessAsync(string workingDirectory, string arguments, CancellationToken cancellationToken)
+        private async Task RunRtdetrInferenceAsync(string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            RtdetrInferenceResultText = "分析中";
+            RtdetrForwardResultText = "分析中";
+            RtdetrReverseResultText = "分析中";
+            RtdetrForwardImagePath = string.Empty;
+            RtdetrReverseImagePath = string.Empty;
+
+            try
+            {
+                string packageDir = ResolveRtdetrPackageDirectory();
+                EnsureInferenceScriptExists(packageDir, RtdetrPipelineScript);
+
+                StatusMessage = "RT-DETR时频图推理中";
+                AddLog("开始RT-DETR时频图推理，正转：" + forwardTdms);
+                RtdetrRunResult forward = await RunRtdetrOneAsync(packageDir, forwardTdms, MotorDirection.Forward, cancellationToken);
+
+                AddLog("开始RT-DETR时频图推理，反转：" + reverseTdms);
+                RtdetrRunResult reverse = await RunRtdetrOneAsync(packageDir, reverseTdms, MotorDirection.Reverse, cancellationToken);
+
+                RtdetrForwardResultText = forward.ResultText;
+                RtdetrReverseResultText = reverse.ResultText;
+                RtdetrForwardImagePath = forward.ImagePath;
+                RtdetrReverseImagePath = reverse.ImagePath;
+
+                if (!forward.Success || !reverse.Success)
+                {
+                    RtdetrInferenceResultText = "分析失败";
+                    if (!forward.Success)
+                        AddLog("RT-DETR正转推理失败：" + forward.Error);
+                    if (!reverse.Success)
+                        AddLog("RT-DETR反转推理失败：" + reverse.Error);
+                    return;
+                }
+
+                RtdetrInferenceResultText =
+                    string.Equals(forward.ResultText, "NG", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(reverse.ResultText, "NG", StringComparison.OrdinalIgnoreCase)
+                        ? "NG"
+                        : "OK";
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                RtdetrInferenceResultText = "分析失败";
+                RtdetrForwardResultText = "--";
+                RtdetrReverseResultText = "--";
+                AddLog("RT-DETR时频图推理失败：" + ex.Message);
+            }
+        }
+
+        private async Task<RtdetrRunResult> RunRtdetrOneAsync(string packageDir, string tdmsPath, MotorDirection direction, CancellationToken cancellationToken)
+        {
+            var result = new RtdetrRunResult { Direction = direction };
+
+            try
+            {
+                string scriptPath = Path.Combine(packageDir, RtdetrPipelineScript);
+                string outputDir = Path.Combine(SaveFolder, "RTDETR时频图");
+                string arguments = "-u " + Quote(scriptPath)
+                    + " " + Quote(tdmsPath)
+                    + " --output-dir " + Quote(outputDir)
+                    + " --device cpu";
+
+                string output = await RunPythonProcessAsync(packageDir, arguments, cancellationToken, "RT-DETR时频图脚本");
+                result.ResultText = ParseKeyValue(output, "RESULT");
+                if (string.IsNullOrWhiteSpace(result.ResultText))
+                    result.ResultText = "未知";
+
+                result.ImagePath = ParseKeyValue(output, "BBOX_PNG");
+                if (string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
+                    result.ImagePath = FindLatestRtdetrImage(outputDir, tdmsPath);
+
+                if (string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
+                    throw new InvalidOperationException("脚本已执行，但没有找到生成的时频图PNG。");
+
+                result.Success = !string.Equals(result.ResultText, "未知", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                result.ResultText = "分析失败";
+                result.Error = ex.Message;
+            }
+
+            return result;
+        }
+
+        private async Task<string> RunPythonProcessAsync(string workingDirectory, string arguments, CancellationToken cancellationToken, string logPrefix = "Top8特征图脚本")
         {
             var psi = new ProcessStartInfo
             {
@@ -735,8 +859,8 @@ namespace BRCDAQdemo.Core.ViewModels
                 string stdout = await stdoutTask;
                 string stderr = await stderrTask;
 
-                AppendPythonOutputLog(stdout, outputBuilder);
-                AppendPythonOutputLog(stderr, outputBuilder);
+                AppendPythonOutputLog(stdout, outputBuilder, logPrefix);
+                AppendPythonOutputLog(stderr, outputBuilder, logPrefix);
 
                 if (process.ExitCode != 0)
                     throw new InvalidOperationException("Python脚本执行失败，退出码 " + process.ExitCode + "。" + Environment.NewLine + outputBuilder);
@@ -745,14 +869,14 @@ namespace BRCDAQdemo.Core.ViewModels
             }
         }
 
-        private void AppendPythonOutputLog(string output, StringBuilder outputBuilder)
+        private void AppendPythonOutputLog(string output, StringBuilder outputBuilder, string logPrefix)
         {
             if (string.IsNullOrWhiteSpace(output))
                 return;
 
             outputBuilder.AppendLine(output);
             foreach (string line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                AddLog("Top8特征图脚本：" + line);
+                AddLog(logPrefix + "：" + line);
         }
 
         private static string FindLatestTop8FeatureImage(string folder, DateTime minWriteTimeUtc)
@@ -773,6 +897,30 @@ namespace BRCDAQdemo.Core.ViewModels
 
             Match match = Regex.Match(output, @"已保存箱线图:\s*(.+?)(?:\r?\n|$)");
             return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
+        }
+
+        private static string ParseKeyValue(string output, string key)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return string.Empty;
+
+            Match match = Regex.Match(output, @"(?im)^" + Regex.Escape(key) + @"=(.+?)\s*$");
+            return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
+        }
+
+        private static string FindLatestRtdetrImage(string outputDir, string tdmsPath)
+        {
+            if (string.IsNullOrWhiteSpace(outputDir) || !Directory.Exists(outputDir))
+                return string.Empty;
+
+            string stem = Path.GetFileNameWithoutExtension(tdmsPath) ?? string.Empty;
+            string caseDir = Path.Combine(outputDir, SanitizeFileName(stem));
+            if (!Directory.Exists(caseDir))
+                caseDir = outputDir;
+
+            return Directory.GetFiles(caseDir, "*_bbox.png", SearchOption.AllDirectories)
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault() ?? string.Empty;
         }
 
         private async Task<InferenceRunResult> RunInferenceScriptAsync(string packageDir, string scriptFileName, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
@@ -1010,6 +1158,29 @@ namespace BRCDAQdemo.Core.ViewModels
             return found;
         }
 
+        private string ResolveRtdetrPackageDirectory()
+        {
+            var candidates = new List<string>
+            {
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "RtdetrInferencePackage"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包"),
+                Path.Combine(Environment.CurrentDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包")
+            };
+
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+            {
+                candidates.Add(Path.Combine(dir, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包"));
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, RtdetrPipelineScript)));
+            if (found == null)
+                throw new DirectoryNotFoundException("未找到RT-DETR推理包目录，请确认 76_TDMS_ch1_STFT_RTDETR_全流程推理打包 或 RtdetrInferencePackage 在程序目录附近。");
+
+            return found;
+        }
+
         private static string ParseInferenceResult(string output)
         {
             foreach (Match match in Regex.Matches(output, @"(?im)^[^\r\n:：]*[:：]\s*(OK|NG)\s*$"))
@@ -1095,6 +1266,11 @@ namespace BRCDAQdemo.Core.ViewModels
             BalancedBestInferenceResultText = "分析中";
             BalancedBestInferenceScoreText = "--";
             BalancedBestInferenceThresholdText = "--";
+            RtdetrInferenceResultText = "分析中";
+            RtdetrForwardResultText = "--";
+            RtdetrReverseResultText = "--";
+            RtdetrForwardImagePath = string.Empty;
+            RtdetrReverseImagePath = string.Empty;
         }
 
         private void SetAllInferenceResultsFailed()
@@ -1105,6 +1281,11 @@ namespace BRCDAQdemo.Core.ViewModels
             BalancedBestInferenceResultText = "分析失败";
             BalancedBestInferenceScoreText = "--";
             BalancedBestInferenceThresholdText = "--";
+            RtdetrInferenceResultText = "分析失败";
+            RtdetrForwardResultText = "--";
+            RtdetrReverseResultText = "--";
+            RtdetrForwardImagePath = string.Empty;
+            RtdetrReverseImagePath = string.Empty;
         }
 
         private void ResetInferenceResult()
@@ -1116,6 +1297,11 @@ namespace BRCDAQdemo.Core.ViewModels
             BalancedBestInferenceScoreText = "--";
             BalancedBestInferenceThresholdText = "--";
             Top8FeatureImagePath = string.Empty;
+            RtdetrInferenceResultText = "--";
+            RtdetrForwardResultText = "--";
+            RtdetrReverseResultText = "--";
+            RtdetrForwardImagePath = string.Empty;
+            RtdetrReverseImagePath = string.Empty;
             InferenceBusy = false;
         }
 

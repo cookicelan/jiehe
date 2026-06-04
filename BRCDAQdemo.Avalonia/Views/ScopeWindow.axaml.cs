@@ -223,7 +223,21 @@ public partial class ScopeWindow : Window, IRenderable
 
     private void Top8FeatureImage_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        string imagePath = _viewModel.Top8FeatureImagePath;
+        OpenImage(_viewModel.Top8FeatureImagePath);
+    }
+
+    private void RtdetrForwardImage_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        OpenImage(_viewModel.RtdetrForwardImagePath);
+    }
+
+    private void RtdetrReverseImage_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        OpenImage(_viewModel.RtdetrReverseImagePath);
+    }
+
+    private static void OpenImage(string imagePath)
+    {
         if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
             return;
 

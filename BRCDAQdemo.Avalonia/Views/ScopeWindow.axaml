@@ -46,7 +46,7 @@
     <TabControl Grid.Row="1" Margin="14">
       <TabItem Header="采集界面">
         <Grid RowDefinitions="Auto,*" RowSpacing="12">
-          <Grid ColumnDefinitions="2*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="2*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <Border Background="{DynamicResource SurfaceCardBrush}"
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
@@ -127,35 +127,89 @@
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BalancedBestInferenceThresholdText}" TextWrapping="Wrap" />
               </Grid>
             </Border>
+
+            <Border Grid.Column="5"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16,10"
+                    MinWidth="220">
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
+                <TextBlock Grid.ColumnSpan="2" Text="RT-DETR时频图" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="综合" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RtdetrInferenceResultText}" FontSize="22" FontWeight="Bold" />
+                <TextBlock Grid.Row="2" Text="正转" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RtdetrForwardResultText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="反转" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RtdetrReverseResultText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
           </Grid>
 
           <Grid Grid.Row="1" ColumnDefinitions="*,260" ColumnSpacing="12">
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-              <Border CornerRadius="8"
-                      ClipToBounds="True"
-                      Background="{DynamicResource SurfaceCardBrush}"
-                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                      BorderThickness="1">
-                <controls:AvaPlot Name="WavePlot" />
-              </Border>
+            <TabControl>
+              <TabItem Header="时域图">
+                <Border CornerRadius="8"
+                        ClipToBounds="True"
+                        Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                        BorderThickness="1">
+                  <controls:AvaPlot Name="WavePlot" />
+                </Border>
+              </TabItem>
 
-              <Border Grid.Column="1"
-                      CornerRadius="8"
-                      ClipToBounds="True"
-                      Background="{DynamicResource SurfaceCardBrush}"
-                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                      BorderThickness="1">
-                <Grid RowDefinitions="Auto,*">
-                  <TextBlock Text="Top8特征箱线图" Margin="10,8,10,4" FontWeight="SemiBold" />
-                  <Image Grid.Row="1"
-                         Source="{Binding Top8FeatureImagePath, Converter={StaticResource ImagePathConverter}}"
+              <TabItem Header="箱线图">
+                <Border CornerRadius="8"
+                        ClipToBounds="True"
+                        Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                        BorderThickness="1">
+                  <Image Source="{Binding Top8FeatureImagePath, Converter={StaticResource ImagePathConverter}}"
                          Stretch="Uniform"
                          Margin="10"
                          DoubleTapped="Top8FeatureImage_DoubleTapped"
                          ToolTip.Tip="双击打开大图" />
+                </Border>
+              </TabItem>
+
+              <TabItem Header="时频图">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                  <Border CornerRadius="8"
+                          ClipToBounds="True"
+                          Background="{DynamicResource SurfaceCardBrush}"
+                          BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                          BorderThickness="1">
+                    <Grid RowDefinitions="Auto,*">
+                      <TextBlock Text="正转时频图" Margin="10,8,10,4" FontWeight="SemiBold" />
+                      <Image Grid.Row="1"
+                             Source="{Binding RtdetrForwardImagePath, Converter={StaticResource ImagePathConverter}}"
+                             Stretch="Uniform"
+                             Margin="10"
+                             DoubleTapped="RtdetrForwardImage_DoubleTapped"
+                             ToolTip.Tip="双击打开大图" />
+                    </Grid>
+                  </Border>
+
+                  <Border Grid.Column="1"
+                          CornerRadius="8"
+                          ClipToBounds="True"
+                          Background="{DynamicResource SurfaceCardBrush}"
+                          BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                          BorderThickness="1">
+                    <Grid RowDefinitions="Auto,*">
+                      <TextBlock Text="反转时频图" Margin="10,8,10,4" FontWeight="SemiBold" />
+                      <Image Grid.Row="1"
+                             Source="{Binding RtdetrReverseImagePath, Converter={StaticResource ImagePathConverter}}"
+                             Stretch="Uniform"
+                             Margin="10"
+                             DoubleTapped="RtdetrReverseImage_DoubleTapped"
+                             ToolTip.Tip="双击打开大图" />
+                    </Grid>
+                  </Border>
                 </Grid>
-              </Border>
-            </Grid>
+              </TabItem>
+            </TabControl>
 
             <ScrollViewer Grid.Column="1">
               <StackPanel Spacing="12">

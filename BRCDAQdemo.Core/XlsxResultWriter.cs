@@ -10,7 +10,16 @@ namespace BRCDAQdemo.Core
 {
     public static class XlsxResultWriter
     {
-        public static void AppendResult(string path, string dataName, string ngZeroMissResult, string ngZeroMissScore, string balancedBestResult, string balancedBestScore)
+        public static void AppendResult(
+            string path,
+            string dataName,
+            string ngZeroMissResult,
+            string ngZeroMissScore,
+            string balancedBestResult,
+            string balancedBestScore,
+            string rtdetrResult,
+            string rtdetrForwardResult,
+            string rtdetrReverseResult)
         {
             var rows = NormalizeRows(File.Exists(path) ? ReadRows(path) : new List<string[]>());
             rows.Add(new[]
@@ -19,7 +28,10 @@ namespace BRCDAQdemo.Core
                 ngZeroMissResult ?? string.Empty,
                 ngZeroMissScore ?? string.Empty,
                 balancedBestResult ?? string.Empty,
-                balancedBestScore ?? string.Empty
+                balancedBestScore ?? string.Empty,
+                rtdetrResult ?? string.Empty,
+                rtdetrForwardResult ?? string.Empty,
+                rtdetrReverseResult ?? string.Empty
             });
             WriteWorkbook(path, rows);
         }
@@ -34,7 +46,10 @@ namespace BRCDAQdemo.Core
                     "NG零漏检脚本判断结果",
                     "NG零漏检脚本分数",
                     "综合最优脚本判断结果",
-                    "综合最优脚本分数"
+                    "综合最优脚本分数",
+                    "RT-DETR综合判断结果",
+                    "RT-DETR正转判断结果",
+                    "RT-DETR反转判断结果"
                 }
             };
 
@@ -43,9 +58,23 @@ namespace BRCDAQdemo.Core
 
             foreach (string[] row in rows.Skip(1))
             {
-                if (row.Length >= 5)
+                if (row.Length >= 8)
                 {
-                    normalized.Add(row.Take(5).ToArray());
+                    normalized.Add(row.Take(8).ToArray());
+                }
+                else if (row.Length >= 5)
+                {
+                    normalized.Add(new[]
+                    {
+                        row[0],
+                        row[1],
+                        row[2],
+                        row[3],
+                        row[4],
+                        string.Empty,
+                        string.Empty,
+                        string.Empty
+                    });
                 }
                 else if (row.Length >= 3)
                 {
@@ -55,12 +84,15 @@ namespace BRCDAQdemo.Core
                         string.Empty,
                         string.Empty,
                         row[1],
-                        row[2]
+                        row[2],
+                        string.Empty,
+                        string.Empty,
+                        string.Empty
                     });
                 }
                 else if (row.Length > 0)
                 {
-                    normalized.Add(new[] { row[0], string.Empty, string.Empty, string.Empty, string.Empty });
+                    normalized.Add(new[] { row[0], string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty });
                 }
             }
 
@@ -138,7 +170,7 @@ namespace BRCDAQdemo.Core
             var builder = new StringBuilder();
             builder.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
             builder.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
-            builder.Append("<cols><col min=\"1\" max=\"1\" width=\"42\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"24\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"22\" customWidth=\"1\"/><col min=\"4\" max=\"4\" width=\"24\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"22\" customWidth=\"1\"/></cols>");
+            builder.Append("<cols><col min=\"1\" max=\"1\" width=\"42\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"24\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"22\" customWidth=\"1\"/><col min=\"4\" max=\"4\" width=\"24\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"22\" customWidth=\"1\"/><col min=\"6\" max=\"6\" width=\"24\" customWidth=\"1\"/><col min=\"7\" max=\"7\" width=\"24\" customWidth=\"1\"/><col min=\"8\" max=\"8\" width=\"24\" customWidth=\"1\"/></cols>");
             builder.Append("<sheetData>");
 
             for (int r = 0; r < rows.Count; r++)
