@@ -6,6 +6,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -60,6 +61,8 @@ namespace BRCDAQdemo.Core.ViewModels
         public int StartDelaySeconds { get; set; }
         public int ReverseIntervalSeconds { get; set; } = 10;
         public string InferenceScriptFileName { get; set; } = ScopeWindowViewModel.BalancedBestScript;
+        public double NgZeroMissThreshold { get; set; } = ScopeWindowViewModel.DefaultNgZeroMissThreshold;
+        public double BalancedBestThreshold { get; set; } = ScopeWindowViewModel.DefaultBalancedBestThreshold;
         public List<ChannelSettings> Channels { get; set; } = new List<ChannelSettings>();
     }
 
@@ -79,6 +82,8 @@ namespace BRCDAQdemo.Core.ViewModels
         public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
         public const string Top8FeatureBoxplotScript = "plot_tdms_ch1_top8_feature_boxplots.py";
         public const string RtdetrPipelineScript = "tdms_ch1_stft_rtdetr_full_pipeline.py";
+        public const double DefaultNgZeroMissThreshold = -0.02538463467964203;
+        public const double DefaultBalancedBestThreshold = 0.5;
 
         private readonly string _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.xml");
         private readonly string _logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", DateTime.Now.ToString("yyyyMMdd") + ".log");
@@ -170,6 +175,12 @@ namespace BRCDAQdemo.Core.ViewModels
 
         [ObservableProperty]
         private int reverseIntervalSeconds = 10;
+
+        [ObservableProperty]
+        private double ngZeroMissThreshold = DefaultNgZeroMissThreshold;
+
+        [ObservableProperty]
+        private double balancedBestThreshold = DefaultBalancedBestThreshold;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(StartButtonEnabled))]
@@ -936,13 +947,11 @@ namespace BRCDAQdemo.Core.ViewModels
 
                 string result = ParseJsonString(output, "result");
                 string score = ParseJsonNumber(output, "score");
-                string threshold = ParseJsonNumber(output, "threshold");
-                if (string.IsNullOrWhiteSpace(threshold))
-                    threshold = GetScriptThreshold(scriptFileName);
+                double thresholdValue = GetScriptThreshold(scriptFileName);
 
-                runResult.ResultText = string.IsNullOrWhiteSpace(result) ? "未知" : result;
                 runResult.ScoreText = string.IsNullOrWhiteSpace(score) ? "--" : score;
-                runResult.ThresholdText = string.IsNullOrWhiteSpace(threshold) ? "--" : threshold;
+                runResult.ThresholdText = thresholdValue.ToString("G17", CultureInfo.InvariantCulture);
+                runResult.ResultText = ApplyScoreThreshold(score, thresholdValue, result);
                 runResult.Success = true;
             }
             catch (OperationCanceledException)
@@ -1236,11 +1245,19 @@ namespace BRCDAQdemo.Core.ViewModels
                 .Replace("\\t", "\t");
         }
 
-        private static string GetScriptThreshold(string scriptFileName)
+        private double GetScriptThreshold(string scriptFileName)
         {
             return string.Equals(scriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase)
-                ? "-0.02538463467964203"
-                : "0.5";
+                ? NgZeroMissThreshold
+                : BalancedBestThreshold;
+        }
+
+        private static string ApplyScoreThreshold(string scoreText, double threshold, string fallbackResult)
+        {
+            if (double.TryParse(scoreText, NumberStyles.Float, CultureInfo.InvariantCulture, out double score))
+                return score > threshold ? "NG" : "OK";
+
+            return string.IsNullOrWhiteSpace(fallbackResult) ? "未知" : fallbackResult;
         }
 
         private void ApplyInferenceResult(InferenceRunResult result)
@@ -1391,6 +1408,8 @@ namespace BRCDAQdemo.Core.ViewModels
             StartDelaySeconds = Math.Max(0, settings.StartDelaySeconds);
             ReverseIntervalSeconds = Math.Max(0, settings.ReverseIntervalSeconds);
             SelectedInferenceScript = string.Equals(settings.InferenceScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase) ? NgZeroMissScript : BalancedBestScript;
+            NgZeroMissThreshold = double.IsNaN(settings.NgZeroMissThreshold) || double.IsInfinity(settings.NgZeroMissThreshold) ? DefaultNgZeroMissThreshold : settings.NgZeroMissThreshold;
+            BalancedBestThreshold = double.IsNaN(settings.BalancedBestThreshold) || double.IsInfinity(settings.BalancedBestThreshold) ? DefaultBalancedBestThreshold : settings.BalancedBestThreshold;
         }
 
         private AcquisitionSettings CreateSettingsSnapshot()
@@ -1406,6 +1425,8 @@ namespace BRCDAQdemo.Core.ViewModels
                 StartDelaySeconds = StartDelaySeconds,
                 ReverseIntervalSeconds = ReverseIntervalSeconds,
                 InferenceScriptFileName = SelectedInferenceScript,
+                NgZeroMissThreshold = NgZeroMissThreshold,
+                BalancedBestThreshold = BalancedBestThreshold,
                 Channels = ChannelProperties.Select(c => new ChannelSettings
                 {
                     Id = c.Id,

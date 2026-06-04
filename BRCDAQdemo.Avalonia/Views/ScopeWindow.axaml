@@ -300,6 +300,16 @@
                 <TextBox Text="{Binding SaveFolder}" />
               </GroupBox>
 
+              <GroupBox Header="模型阈值">
+                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
+                  <TextBlock Text="严格模型阈值" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding NgZeroMissThreshold}" />
+
+                  <TextBlock Grid.Row="1" Text="平衡模型阈值" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestThreshold}" />
+                </Grid>
+              </GroupBox>
+
               <GroupBox Header="通道与灵敏度">
                 <ItemsControl ItemsSource="{Binding ChannelProperties}" IsEnabled="{Binding DebugSettingsEnabled}">
                   <ItemsControl.ItemTemplate>
