@@ -80,6 +80,8 @@ namespace BRCDAQdemo.Core.ViewModels
     {
         public const string BalancedBestScript = "infer_tdms_ch1_pair_balanced_best.py";
         public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
+        public const string SixBandStrictScript = "infer_tdms_ch1_pair_six_band.py";
+        public const string SixBandV2ModelKey = "six_band_threshold_v2";
         public const string Top8FeatureBoxplotScript = "plot_tdms_ch1_top8_feature_boxplots.py";
         public const string RtdetrPipelineScript = "tdms_ch1_stft_rtdetr_full_pipeline.py";
         public const double DefaultNgZeroMissThreshold = -0.02538463467964203;
@@ -305,23 +307,7 @@ namespace BRCDAQdemo.Core.ViewModels
             if (_disposed)
                 return;
 
-            try
-            {
-                string packageDir = ResolveInferencePackageDirectory();
-                await _inferenceLock.WaitAsync();
-                try
-                {
-                    await EnsureInferenceProcessAsync(packageDir, CancellationToken.None);
-                }
-                finally
-                {
-                    _inferenceLock.Release();
-                }
-            }
-            catch (Exception ex)
-            {
-                AddLog("推理服务预加载失败：" + ex.Message);
-            }
+            await Task.CompletedTask;
         }
 
         [RelayCommand]
@@ -638,33 +624,43 @@ namespace BRCDAQdemo.Core.ViewModels
                 AddLog("开始分析数据，正转：" + forwardTdms);
                 AddLog("开始分析数据，反转：" + reverseTdms);
 
-                string packageDir = ResolveInferencePackageDirectory();
-                EnsureInferenceScriptExists(packageDir, NgZeroMissScript);
-                EnsureInferenceScriptExists(packageDir, BalancedBestScript);
+                string sixBandPackageDir = ResolveSixBandPackageDirectory();
+                EnsureInferenceScriptExists(sixBandPackageDir, SixBandStrictScript);
+                string sixBandV2PackageDir = ResolveSixBandV2PackageDirectory();
+                EnsureInferenceScriptExists(sixBandV2PackageDir, SixBandStrictScript);
 
                 StatusMessage = "模型推理中";
                 InferenceRunResult[] results = await Task.WhenAll(
-                    RunInferenceScriptAsync(packageDir, NgZeroMissScript, forwardTdms, reverseTdms, cancellationToken),
-                    RunInferenceScriptAsync(packageDir, BalancedBestScript, forwardTdms, reverseTdms, cancellationToken));
+                    RunSixBandInferenceAsync(sixBandPackageDir, SixBandStrictScript, "六段阈值严格模型脚本", forwardTdms, reverseTdms, cancellationToken),
+                    RunSixBandInferenceAsync(sixBandV2PackageDir, SixBandV2ModelKey, "六段阈值模型V2版本脚本", forwardTdms, reverseTdms, cancellationToken));
 
-                InferenceRunResult ngZeroMiss = results.First(r => string.Equals(r.ScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase));
-                InferenceRunResult balancedBest = results.First(r => string.Equals(r.ScriptFileName, BalancedBestScript, StringComparison.OrdinalIgnoreCase));
+                InferenceRunResult ngZeroMiss = results.First(r => string.Equals(r.ScriptFileName, SixBandStrictScript, StringComparison.OrdinalIgnoreCase));
+                InferenceRunResult balancedBest = results.First(r => string.Equals(r.ScriptFileName, SixBandV2ModelKey, StringComparison.OrdinalIgnoreCase));
                 ApplyInferenceResult(ngZeroMiss);
                 ApplyInferenceResult(balancedBest);
 
-                await GenerateTop8FeatureImageAsync(packageDir, forwardTdms, reverseTdms, cancellationToken);
+                try
+                {
+                    string plotPackageDir = ResolveInferencePackageDirectory();
+                    await GenerateTop8FeatureImageAsync(plotPackageDir, forwardTdms, reverseTdms, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    AddLog("箱线图生成失败：" + ex.Message);
+                }
+
                 await RunRtdetrInferenceAsync(forwardTdms, reverseTdms, cancellationToken);
                 SaveInferenceWorkbook(forwardTdms, reverseTdms);
 
                 bool allSuccess = ngZeroMiss.Success && balancedBest.Success && !string.Equals(RtdetrInferenceResultText, "分析失败", StringComparison.OrdinalIgnoreCase);
                 StatusMessage = allSuccess ? "模型推理完成" : "模型推理完成，部分失败";
-                AddLog("NG零漏检脚本推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，阈值 " + NgZeroMissInferenceThresholdText);
-                AddLog("综合最优脚本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，阈值 " + BalancedBestInferenceThresholdText);
+                AddLog("六段阈值严格模型推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，分段 " + NgZeroMissInferenceThresholdText);
+                AddLog("六段阈值模型V2版本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，分段 " + BalancedBestInferenceThresholdText);
                 AddLog("RT-DETR时频图推理完成：" + RtdetrInferenceResultText + "，正转 " + RtdetrForwardResultText + "，反转 " + RtdetrReverseResultText);
                 if (!ngZeroMiss.Success)
-                    AddLog("NG零漏检脚本推理失败：" + ngZeroMiss.Error);
+                    AddLog("六段阈值严格模型推理失败：" + ngZeroMiss.Error);
                 if (!balancedBest.Success)
-                    AddLog("综合最优脚本推理失败：" + balancedBest.Error);
+                    AddLog("六段阈值模型V2版本推理失败：" + balancedBest.Error);
             }
             catch (Exception ex)
             {
@@ -686,9 +682,9 @@ namespace BRCDAQdemo.Core.ViewModels
                 XlsxResultWriter.AppendResult(
                     resultWorkbookPath,
                     BuildPairDataName(forwardTdms, reverseTdms),
-                    NgZeroMissInferenceResultText,
+                    FormatSixBandResultForWorkbook(NgZeroMissInferenceThresholdText, NgZeroMissInferenceResultText),
                     NgZeroMissInferenceScoreText,
-                    BalancedBestInferenceResultText,
+                    FormatSixBandResultForWorkbook(BalancedBestInferenceThresholdText, BalancedBestInferenceResultText),
                     BalancedBestInferenceScoreText,
                     RtdetrInferenceResultText,
                     RtdetrForwardResultText,
@@ -699,6 +695,19 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 AddLog("推理结果表格保存失败：" + ex.Message);
             }
+        }
+
+        private static string FormatSixBandResultForWorkbook(string bandText, string fallbackResult)
+        {
+            string value = string.IsNullOrWhiteSpace(bandText) || bandText == "--" || bandText == "六段阈值"
+                ? fallbackResult
+                : bandText;
+
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+
+            Match match = Regex.Match(value.Trim(), @"^\d+\s*[_\-：:]\s*(.+)$");
+            return match.Success ? match.Groups[1].Value.Trim() : value.Trim();
         }
 
         private async Task GenerateTop8FeatureImageAsync(string packageDir, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
@@ -919,6 +928,15 @@ namespace BRCDAQdemo.Core.ViewModels
             return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
         }
 
+        private static string ParseLabeledText(string output, string label)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return string.Empty;
+
+            Match match = Regex.Match(output, @"(?im)^" + Regex.Escape(label) + @"\s*[:：]\s*(.+?)\s*$");
+            return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
+        }
+
         private static string FindLatestRtdetrImage(string outputDir, string tdmsPath)
         {
             if (string.IsNullOrWhiteSpace(outputDir) || !Directory.Exists(outputDir))
@@ -966,6 +984,86 @@ namespace BRCDAQdemo.Core.ViewModels
 
             return runResult;
         }
+
+        private async Task<InferenceRunResult> RunSixBandInferenceAsync(string packageDir, string modelKey, string logPrefix, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
+        {
+            var runResult = new InferenceRunResult { ScriptFileName = modelKey };
+
+            try
+            {
+                string scriptPath = Path.Combine(packageDir, SixBandStrictScript);
+                string arguments = "-u " + Quote(scriptPath)
+                    + " " + Quote(forwardTdms)
+                    + " " + Quote(reverseTdms)
+                    + " --default-sample-rate " + SelectedSampleRate.ToString(CultureInfo.InvariantCulture);
+
+                string output = await RunPythonProcessAsync(packageDir, arguments, cancellationToken, logPrefix);
+                string result = ParseJsonString(output, "六段目标标签");
+                string score = ParseJsonNumber(output, "SVM分数");
+                string band = ParseJsonString(output, "六段分类结果");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseJsonString(output, "目标标签");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseJsonString(output, "二分类标签");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseJsonString(output, "二分类预测标签");
+                if (string.IsNullOrWhiteSpace(band))
+                    band = ParseLabeledText(output, "六段分类结果");
+                if (string.IsNullOrWhiteSpace(band))
+                    band = ParseLabeledText(output, "六段分类");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseLabeledText(output, "六段目标标签");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseLabeledText(output, "目标标签");
+                if (string.IsNullOrWhiteSpace(result))
+                    result = ParseLabeledText(output, "二分类标签");
+                if (string.IsNullOrWhiteSpace(score))
+                    score = ParseLabeledText(output, "SVM分数");
+                result = ExtractOkNgText(result);
+                if (string.IsNullOrWhiteSpace(result))
+                    result = InferSixBandTargetFromBand(band);
+
+                runResult.ResultText = string.IsNullOrWhiteSpace(result) ? "未知" : result;
+                runResult.ScoreText = string.IsNullOrWhiteSpace(score) ? "--" : score;
+                runResult.ThresholdText = string.IsNullOrWhiteSpace(band) ? "六段阈值" : band;
+                runResult.Success = !string.Equals(runResult.ResultText, "未知", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                runResult.ResultText = "分析失败";
+                runResult.Error = ex.Message;
+            }
+
+            return runResult;
+        }
+
+        private static string InferSixBandTargetFromBand(string band)
+        {
+            if (string.IsNullOrWhiteSpace(band))
+                return string.Empty;
+
+            if (band.IndexOf("NG", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "NG";
+
+            if (band.IndexOf("OK", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "OK";
+
+            return string.Empty;
+        }
+
+        private static string ExtractOkNgText(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+
+            Match match = Regex.Match(value, @"\b(OK|NG)\b", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value.ToUpperInvariant() : value.Trim();
+        }
+
 
         private async Task<string> RunPythonInferenceAsync(string packageDir, string scriptFileName, string forwardTdms, string reverseTdms, CancellationToken cancellationToken)
         {
@@ -1148,6 +1246,7 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             var candidates = new List<string>
             {
+                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\63_TDMS_ch1_OK_NG_便携推理包",
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "InferencePackage"),
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "63_TDMS_ch1_OK_NG_便携推理包"),
                 Path.Combine(Environment.CurrentDirectory, "63_TDMS_ch1_OK_NG_便携推理包")
@@ -1160,9 +1259,9 @@ namespace BRCDAQdemo.Core.ViewModels
                 dir = Directory.GetParent(dir)?.FullName;
             }
 
-            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, BalancedBestScript)) && File.Exists(Path.Combine(d, NgZeroMissScript)));
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, Top8FeatureBoxplotScript)));
             if (found == null)
-                throw new DirectoryNotFoundException("未找到推理包目录，请确认 63_TDMS_ch1_OK_NG_便携推理包 或 InferencePackage 在程序目录附近。");
+                throw new DirectoryNotFoundException("未找到箱线图推理包目录，请确认 63_TDMS_ch1_OK_NG_便携推理包 或 InferencePackage 在程序目录附近。");
 
             return found;
         }
@@ -1171,6 +1270,7 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             var candidates = new List<string>
             {
+                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\76_TDMS_ch1_STFT_RTDETR_全流程推理打包",
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "RtdetrInferencePackage"),
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包"),
                 Path.Combine(Environment.CurrentDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包")
@@ -1186,6 +1286,57 @@ namespace BRCDAQdemo.Core.ViewModels
             string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, RtdetrPipelineScript)));
             if (found == null)
                 throw new DirectoryNotFoundException("未找到RT-DETR推理包目录，请确认 76_TDMS_ch1_STFT_RTDETR_全流程推理打包 或 RtdetrInferencePackage 在程序目录附近。");
+
+            return found;
+        }
+
+        private string ResolveSixBandPackageDirectory()
+        {
+            var candidates = new List<string>
+            {
+                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包_V3",
+                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包",
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SixBandInferencePackage"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包"),
+                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"),
+                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包")
+            };
+
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+            {
+                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"));
+                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包"));
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, SixBandStrictScript)));
+            if (found == null)
+                throw new DirectoryNotFoundException("未找到六段阈值严格模型推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V3、84_TDMS_ch1_正反转六段阈值_便携推理包 或 SixBandInferencePackage 在程序目录附近。");
+
+            return found;
+        }
+
+        private string ResolveSixBandV2PackageDirectory()
+        {
+            var candidates = new List<string>
+            {
+                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包_V2",
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2"),
+                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2")
+            };
+
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+            {
+                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2"));
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, SixBandStrictScript)));
+            if (found == null)
+                throw new DirectoryNotFoundException("未找到六段阈值模型V2版本推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V2 在指定路径或程序目录附近。");
 
             return found;
         }
@@ -1262,7 +1413,8 @@ namespace BRCDAQdemo.Core.ViewModels
 
         private void ApplyInferenceResult(InferenceRunResult result)
         {
-            if (string.Equals(result.ScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(result.ScriptFileName, NgZeroMissScript, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(result.ScriptFileName, SixBandStrictScript, StringComparison.OrdinalIgnoreCase))
             {
                 NgZeroMissInferenceResultText = result.ResultText;
                 NgZeroMissInferenceScoreText = result.ScoreText;

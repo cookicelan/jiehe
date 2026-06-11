@@ -28,16 +28,4 @@
     <ProjectReference Include="..\BRCDAQdemo.Core\BRCDAQdemo.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\63_TDMS_ch1_OK_NG_便携推理包\**\*">
-      <Link>InferencePackage\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="..\76_TDMS_ch1_STFT_RTDETR_全流程推理打包\**\*">
-      <Link>RtdetrInferencePackage\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-  </ItemGroup>
 </Project>

@@ -365,3 +365,69 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# .NET 编译产物
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.cache
+*.log
+*.tmp
+*.bak
+
+# Avalonia 相关
+.avalonia/
+
+# 构建输出
+dist/
+publish/
+
+# VS 相关
+.vs/
+*.user
+*.suo
+*.cache
+*.vscode/
+*.swp
+*.swo
+
+# 其他临时文件
+*.log
+*.tmp
+*.temp
+
+# 发布/编译输出目录
+publish/
+bin/
+obj/
+程序位置/
+
+# 1. 忽略所有发布产物和 zip 包
+publish_exe_*/
+*.zip
+
+# 2. 忽略便携推理包的依赖目录
+*便携推理包*/vendor/
+*便携推理包*/**/__pycache__/
+*便携推理包*/**/*.pyi
+*便携推理包*/**/tests/
+
+# 3. 忽略中间数据和输出文件
+*/data/*.csv
+*/outputs/
+*.log
+*.tmp
+
+# 4. 忽略 Python 依赖缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 5. 忽略 Tdms 数据
+*.tdms
+
+# 6. 忽略 Csv 和 Png
+*.csv
+*.png

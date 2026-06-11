@@ -100,12 +100,12 @@
                     Padding="16,10"
                     MinWidth="240">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="较严格模型" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="六段阈值严格模型" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NgZeroMissInferenceResultText}" FontSize="22" FontWeight="Bold" />
                 <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NgZeroMissInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="3" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3" Text="分段" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NgZeroMissInferenceThresholdText}" TextWrapping="Wrap" />
               </Grid>
             </Border>
@@ -118,12 +118,12 @@
                     Padding="16,10"
                     MinWidth="240">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="平衡模型" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="六段阈值模型V2版本" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestInferenceResultText}" FontSize="22" FontWeight="Bold" />
                 <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BalancedBestInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="3" Text="阈值" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3" Text="分段" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BalancedBestInferenceThresholdText}" TextWrapping="Wrap" />
               </Grid>
             </Border>
@@ -302,11 +302,11 @@
 
               <GroupBox Header="模型阈值">
                 <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
-                  <TextBlock Text="严格模型阈值" VerticalAlignment="Center" />
-                  <TextBox Grid.Column="1" Text="{Binding NgZeroMissThreshold}" />
+                  <TextBlock Text="严格模型" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
 
-                  <TextBlock Grid.Row="1" Text="平衡模型阈值" VerticalAlignment="Center" />
-                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestThreshold}" />
+                  <TextBlock Grid.Row="1" Text="六段阈值模型V2" VerticalAlignment="Center" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
                 </Grid>
               </GroupBox>
 
