@@ -1,8 +1,0 @@
-numpy
-scipy
-matplotlib
-Pillow
-nptdms
-soundfile
-ultralytics
-torch

@@ -81,7 +81,7 @@ namespace BRCDAQdemo.Core.ViewModels
         public const string BalancedBestScript = "infer_tdms_ch1_pair_balanced_best.py";
         public const string NgZeroMissScript = "infer_tdms_ch1_pair_ng_zero_miss.py";
         public const string SixBandStrictScript = "infer_tdms_ch1_pair_six_band.py";
-        public const string SixBandV2ModelKey = "six_band_threshold_v2";
+        public const string SixBandV5ModelKey = "six_band_threshold_v5";
         public const string Top8FeatureBoxplotScript = "plot_tdms_ch1_top8_feature_boxplots.py";
         public const string RtdetrPipelineScript = "tdms_ch1_stft_rtdetr_full_pipeline.py";
         public const double DefaultNgZeroMissThreshold = -0.02538463467964203;
@@ -96,6 +96,10 @@ namespace BRCDAQdemo.Core.ViewModels
         private Process _inferenceProcess;
         private string _inferenceProcessPackageDir;
         private readonly SemaphoreSlim _inferenceLock = new SemaphoreSlim(1, 1);
+        private Process _rtdetrProcess;
+        private string _rtdetrProcessPackageDir;
+        private readonly SemaphoreSlim _rtdetrLock = new SemaphoreSlim(1, 1);
+        private string _currentCaptureTimestamp;
 
         public ScopeWindowViewModel()
         {
@@ -130,8 +134,8 @@ namespace BRCDAQdemo.Core.ViewModels
         public bool DebugSettingsEnabled => Device != null && !Started;
         public bool StartButtonEnabled => Device != null && !Started;
         public bool StopButtonEnabled => Started;
+        public bool CanEditCapturedFiles => HasCapturedFiles && !Started && !InferenceBusy;
         public string ScanButtonText => Scanning ? "扫描中..." : "扫描/重连";
-        public string ToggleFileLabelButtonText => "标签：" + FileLabelStatus;
 
         [ObservableProperty]
         private ObservableCollection<ModuleInfo> moduleInfos = new ObservableCollection<ModuleInfo>();
@@ -157,7 +161,6 @@ namespace BRCDAQdemo.Core.ViewModels
         private string motorName = "Motor001";
 
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(ToggleFileLabelButtonText))]
         private string fileLabelStatus = "OK";
 
         [ObservableProperty]
@@ -188,6 +191,7 @@ namespace BRCDAQdemo.Core.ViewModels
         [NotifyPropertyChangedFor(nameof(StartButtonEnabled))]
         [NotifyPropertyChangedFor(nameof(StopButtonEnabled))]
         [NotifyPropertyChangedFor(nameof(DebugSettingsEnabled))]
+        [NotifyPropertyChangedFor(nameof(CanEditCapturedFiles))]
         private bool started;
 
         [ObservableProperty]
@@ -236,7 +240,24 @@ namespace BRCDAQdemo.Core.ViewModels
         private string rtdetrReverseImagePath = string.Empty;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanEditCapturedFiles))]
         private bool inferenceBusy;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanEditCapturedFiles))]
+        private bool hasCapturedFiles;
+
+        [ObservableProperty]
+        private string lastForwardFilePath = string.Empty;
+
+        [ObservableProperty]
+        private string lastReverseFilePath = string.Empty;
+
+        [ObservableProperty]
+        private string forwardFileNote = string.Empty;
+
+        [ObservableProperty]
+        private string reverseFileNote = string.Empty;
 
         [ObservableProperty]
         private string selectedInferenceScript = BalancedBestScript;
@@ -307,7 +328,23 @@ namespace BRCDAQdemo.Core.ViewModels
             if (_disposed)
                 return;
 
-            await Task.CompletedTask;
+            try
+            {
+                string packageDir = ResolveRtdetrPackageDirectory();
+                await _rtdetrLock.WaitAsync();
+                try
+                {
+                    await EnsureRtdetrProcessAsync(packageDir, CancellationToken.None);
+                }
+                finally
+                {
+                    _rtdetrLock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                AddLog("RT-DETR模型预热失败：" + ex.Message);
+            }
         }
 
         [RelayCommand]
@@ -376,12 +413,6 @@ namespace BRCDAQdemo.Core.ViewModels
         }
 
         [RelayCommand]
-        private void ToggleFileLabel()
-        {
-            FileLabelStatus = string.Equals(FileLabelStatus, "OK", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK";
-        }
-
-        [RelayCommand]
         private async Task StartAsync()
         {
             if (Device == null || Renderer == null || FileWriter == null)
@@ -401,6 +432,8 @@ namespace BRCDAQdemo.Core.ViewModels
             Directory.CreateDirectory(SaveFolder);
             SaveSettingsToDisk(CreateSettingsSnapshot());
             ResetInferenceResult();
+            ResetCapturedFileEditor();
+            _currentCaptureTimestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             _startCts = new CancellationTokenSource();
             Started = true;
             ForwardLampOn = false;
@@ -419,6 +452,10 @@ namespace BRCDAQdemo.Core.ViewModels
                     await CountDownAsync(ReverseIntervalSeconds, "等待切换反转", _startCts.Token);
 
                 string reverseTdms = await CaptureDirectionAsync(MotorDirection.Reverse, _startCts.Token);
+
+                LastForwardFilePath = forwardTdms;
+                LastReverseFilePath = reverseTdms;
+                HasCapturedFiles = true;
 
                 await AnalyzeCapturedPairAsync(forwardTdms, reverseTdms, _startCts.Token);
 
@@ -441,6 +478,7 @@ namespace BRCDAQdemo.Core.ViewModels
                 ForwardLampOn = false;
                 ReverseLampOn = false;
                 Started = false;
+                _currentCaptureTimestamp = null;
             }
         }
 
@@ -449,6 +487,68 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             _startCts?.Cancel();
             SafeStopDevice();
+        }
+
+        [RelayCommand]
+        private void ApplyForwardFileNote()
+        {
+            LastForwardFilePath = RenameCapturedFile(LastForwardFilePath, ForwardFileNote, "正转");
+            ForwardFileNote = string.Empty;
+        }
+
+        [RelayCommand]
+        private void ApplyReverseFileNote()
+        {
+            LastReverseFilePath = RenameCapturedFile(LastReverseFilePath, ReverseFileNote, "反转");
+            ReverseFileNote = string.Empty;
+        }
+
+        private string RenameCapturedFile(string filePath, string note, string directionText)
+        {
+            if (Started || InferenceBusy)
+            {
+                AddLog("采集或推理进行中，暂不能修改" + directionText + "文件名。");
+                return filePath;
+            }
+
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            {
+                AddLog("未找到可修改的" + directionText + "文件。");
+                return filePath;
+            }
+
+            string safeNote = SanitizeFileName(note?.Trim() ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(safeNote))
+            {
+                AddLog("请先填写" + directionText + "备注。");
+                return filePath;
+            }
+
+            string directory = Path.GetDirectoryName(filePath) ?? SaveFolder;
+            string fileName = Path.GetFileNameWithoutExtension(filePath);
+            string extension = Path.GetExtension(filePath);
+            string newPath = GetAvailableFilePath(directory, fileName + "_" + safeNote, extension);
+
+            try
+            {
+                File.Move(filePath, newPath);
+                AddLog(directionText + "文件已重命名：" + newPath);
+                return newPath;
+            }
+            catch (Exception ex)
+            {
+                AddLog(directionText + "文件重命名失败：" + ex.Message);
+                return filePath;
+            }
+        }
+
+        private void ResetCapturedFileEditor()
+        {
+            HasCapturedFiles = false;
+            LastForwardFilePath = string.Empty;
+            LastReverseFilePath = string.Empty;
+            ForwardFileNote = string.Empty;
+            ReverseFileNote = string.Empty;
         }
 
         private async Task<bool> ScanAndConnectAsync(bool autoSelectFirst)
@@ -626,16 +726,16 @@ namespace BRCDAQdemo.Core.ViewModels
 
                 string sixBandPackageDir = ResolveSixBandPackageDirectory();
                 EnsureInferenceScriptExists(sixBandPackageDir, SixBandStrictScript);
-                string sixBandV2PackageDir = ResolveSixBandV2PackageDirectory();
-                EnsureInferenceScriptExists(sixBandV2PackageDir, SixBandStrictScript);
+                string sixBandV5PackageDir = ResolveSixBandV5PackageDirectory();
+                EnsureInferenceScriptExists(sixBandV5PackageDir, SixBandStrictScript);
 
                 StatusMessage = "模型推理中";
                 InferenceRunResult[] results = await Task.WhenAll(
-                    RunSixBandInferenceAsync(sixBandPackageDir, SixBandStrictScript, "六段阈值严格模型脚本", forwardTdms, reverseTdms, cancellationToken),
-                    RunSixBandInferenceAsync(sixBandV2PackageDir, SixBandV2ModelKey, "六段阈值模型V2版本脚本", forwardTdms, reverseTdms, cancellationToken));
+                    RunSixBandInferenceAsync(sixBandPackageDir, SixBandStrictScript, "六段阈值V4模型脚本", forwardTdms, reverseTdms, cancellationToken),
+                    RunSixBandInferenceAsync(sixBandV5PackageDir, SixBandV5ModelKey, "六段阈值模型V5版本脚本", forwardTdms, reverseTdms, cancellationToken));
 
                 InferenceRunResult ngZeroMiss = results.First(r => string.Equals(r.ScriptFileName, SixBandStrictScript, StringComparison.OrdinalIgnoreCase));
-                InferenceRunResult balancedBest = results.First(r => string.Equals(r.ScriptFileName, SixBandV2ModelKey, StringComparison.OrdinalIgnoreCase));
+                InferenceRunResult balancedBest = results.First(r => string.Equals(r.ScriptFileName, SixBandV5ModelKey, StringComparison.OrdinalIgnoreCase));
                 ApplyInferenceResult(ngZeroMiss);
                 ApplyInferenceResult(balancedBest);
 
@@ -654,13 +754,13 @@ namespace BRCDAQdemo.Core.ViewModels
 
                 bool allSuccess = ngZeroMiss.Success && balancedBest.Success && !string.Equals(RtdetrInferenceResultText, "分析失败", StringComparison.OrdinalIgnoreCase);
                 StatusMessage = allSuccess ? "模型推理完成" : "模型推理完成，部分失败";
-                AddLog("六段阈值严格模型推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，分段 " + NgZeroMissInferenceThresholdText);
-                AddLog("六段阈值模型V2版本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，分段 " + BalancedBestInferenceThresholdText);
+                AddLog("六段阈值V4模型推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，分段 " + NgZeroMissInferenceThresholdText);
+                AddLog("六段阈值模型V5版本推理完成：" + BalancedBestInferenceResultText + "，分数 " + BalancedBestInferenceScoreText + "，分段 " + BalancedBestInferenceThresholdText);
                 AddLog("RT-DETR时频图推理完成：" + RtdetrInferenceResultText + "，正转 " + RtdetrForwardResultText + "，反转 " + RtdetrReverseResultText);
                 if (!ngZeroMiss.Success)
-                    AddLog("六段阈值严格模型推理失败：" + ngZeroMiss.Error);
+                    AddLog("六段阈值V4模型推理失败：" + ngZeroMiss.Error);
                 if (!balancedBest.Success)
-                    AddLog("六段阈值模型V2版本推理失败：" + balancedBest.Error);
+                    AddLog("六段阈值模型V5版本推理失败：" + balancedBest.Error);
             }
             catch (Exception ex)
             {
@@ -807,19 +907,17 @@ namespace BRCDAQdemo.Core.ViewModels
 
             try
             {
-                string scriptPath = Path.Combine(packageDir, RtdetrPipelineScript);
                 string outputDir = Path.Combine(SaveFolder, "RTDETR时频图");
-                string arguments = "-u " + Quote(scriptPath)
-                    + " " + Quote(tdmsPath)
-                    + " --output-dir " + Quote(outputDir)
-                    + " --device cpu";
+                string output = await RunRtdetrServiceAsync(packageDir, tdmsPath, outputDir, cancellationToken);
+                string error = ParseJsonString(output, "error");
+                if (!string.IsNullOrWhiteSpace(error))
+                    throw new InvalidOperationException(error);
 
-                string output = await RunPythonProcessAsync(packageDir, arguments, cancellationToken, "RT-DETR时频图脚本");
-                result.ResultText = ParseKeyValue(output, "RESULT");
+                result.ResultText = ParseJsonString(output, "result");
                 if (string.IsNullOrWhiteSpace(result.ResultText))
                     result.ResultText = "未知";
 
-                result.ImagePath = ParseKeyValue(output, "BBOX_PNG");
+                result.ImagePath = ParseJsonString(output, "bbox_png");
                 if (string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
                     result.ImagePath = FindLatestRtdetrImage(outputDir, tdmsPath);
 
@@ -1096,6 +1194,36 @@ namespace BRCDAQdemo.Core.ViewModels
             }
         }
 
+        private async Task<string> RunRtdetrServiceAsync(string packageDir, string tdmsPath, string outputDir, CancellationToken cancellationToken)
+        {
+            await _rtdetrLock.WaitAsync(cancellationToken);
+            try
+            {
+                Process process = await EnsureRtdetrProcessAsync(packageDir, cancellationToken);
+                string request = "{"
+                    + "\"tdms_path\":\"" + JsonEscape(tdmsPath) + "\","
+                    + "\"output_dir\":\"" + JsonEscape(outputDir) + "\","
+                    + "\"device\":\"cpu\""
+                    + "}";
+
+                await process.StandardInput.WriteLineAsync(request);
+                await process.StandardInput.FlushAsync();
+
+                string response = await ReadInferenceResponseAsync(process, cancellationToken);
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    ResetRtdetrProcess();
+                    throw new InvalidOperationException("RT-DETR推理服务未返回结果。");
+                }
+
+                return response;
+            }
+            finally
+            {
+                _rtdetrLock.Release();
+            }
+        }
+
         private static void EnsureInferenceScriptExists(string packageDir, string scriptFileName)
         {
             string scriptPath = Path.Combine(packageDir, scriptFileName);
@@ -1170,6 +1298,60 @@ namespace BRCDAQdemo.Core.ViewModels
             return process;
         }
 
+        private async Task<Process> EnsureRtdetrProcessAsync(string packageDir, CancellationToken cancellationToken)
+        {
+            if (_rtdetrProcess != null && !_rtdetrProcess.HasExited && string.Equals(_rtdetrProcessPackageDir, packageDir, StringComparison.OrdinalIgnoreCase))
+                return _rtdetrProcess;
+
+            ResetRtdetrProcess();
+
+            string servicePath = Path.Combine(packageDir, "rtdetr_infer_service.py");
+            if (!File.Exists(servicePath))
+                throw new FileNotFoundException("未找到RT-DETR推理服务脚本", servicePath);
+
+            string modelPath = Path.Combine(packageDir, "models", "best.pt");
+            if (!File.Exists(modelPath))
+                throw new FileNotFoundException("未找到RT-DETR模型文件", modelPath);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = "python",
+                Arguments = "-u " + Quote(servicePath) + " --model " + Quote(modelPath) + " --device cpu",
+                WorkingDirectory = packageDir,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+            psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+
+            var process = new Process { StartInfo = psi };
+            process.ErrorDataReceived += (_, e) =>
+            {
+                if (!string.IsNullOrWhiteSpace(e.Data))
+                    AddLog("RT-DETR推理服务：" + e.Data);
+            };
+
+            process.Start();
+            process.BeginErrorReadLine();
+
+            string ready = await Task.Run(() => process.StandardOutput.ReadLine(), cancellationToken);
+            if (string.IsNullOrWhiteSpace(ready) || ready.IndexOf("\"ready\"", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                process.Kill();
+                throw new InvalidOperationException("RT-DETR推理服务启动失败：" + ready);
+            }
+
+            _rtdetrProcess = process;
+            _rtdetrProcessPackageDir = packageDir;
+            AddLog("RT-DETR推理服务已启动，模型已预加载：" + modelPath);
+            return process;
+        }
+
         private void ResetInferenceProcess()
         {
             try
@@ -1197,6 +1379,36 @@ namespace BRCDAQdemo.Core.ViewModels
                 _inferenceProcess?.Dispose();
                 _inferenceProcess = null;
                 _inferenceProcessPackageDir = null;
+            }
+        }
+
+        private void ResetRtdetrProcess()
+        {
+            try
+            {
+                if (_rtdetrProcess != null && !_rtdetrProcess.HasExited)
+                {
+                    try
+                    {
+                        _rtdetrProcess.StandardInput.WriteLine("{\"command\":\"quit\"}");
+                        _rtdetrProcess.StandardInput.Flush();
+                    }
+                    catch
+                    {
+                    }
+
+                    if (!_rtdetrProcess.WaitForExit(500))
+                        _rtdetrProcess.Kill();
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                _rtdetrProcess?.Dispose();
+                _rtdetrProcess = null;
+                _rtdetrProcessPackageDir = null;
             }
         }
 
@@ -1244,101 +1456,86 @@ namespace BRCDAQdemo.Core.ViewModels
 
         private string ResolveInferencePackageDirectory()
         {
-            var candidates = new List<string>
-            {
-                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\63_TDMS_ch1_OK_NG_便携推理包",
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "InferencePackage"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "63_TDMS_ch1_OK_NG_便携推理包"),
-                Path.Combine(Environment.CurrentDirectory, "63_TDMS_ch1_OK_NG_便携推理包")
-            };
-
-            string dir = AppDomain.CurrentDomain.BaseDirectory;
-            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
-            {
-                candidates.Add(Path.Combine(dir, "63_TDMS_ch1_OK_NG_便携推理包"));
-                dir = Directory.GetParent(dir)?.FullName;
-            }
-
-            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, Top8FeatureBoxplotScript)));
-            if (found == null)
-                throw new DirectoryNotFoundException("未找到箱线图推理包目录，请确认 63_TDMS_ch1_OK_NG_便携推理包 或 InferencePackage 在程序目录附近。");
-
-            return found;
+            return ResolveInferencePackageDirectory(
+                new[] { "63_TDMS_ch1_OK_NG_便携推理包" },
+                Top8FeatureBoxplotScript,
+                "未找到箱线图推理包目录，请确认 63_TDMS_ch1_OK_NG_便携推理包 或 InferencePackage 在程序目录附近。",
+                "InferencePackage");
         }
 
         private string ResolveRtdetrPackageDirectory()
         {
-            var candidates = new List<string>
-            {
-                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\76_TDMS_ch1_STFT_RTDETR_全流程推理打包",
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "RtdetrInferencePackage"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包"),
-                Path.Combine(Environment.CurrentDirectory, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包")
-            };
-
-            string dir = AppDomain.CurrentDomain.BaseDirectory;
-            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
-            {
-                candidates.Add(Path.Combine(dir, "76_TDMS_ch1_STFT_RTDETR_全流程推理打包"));
-                dir = Directory.GetParent(dir)?.FullName;
-            }
-
-            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, RtdetrPipelineScript)));
-            if (found == null)
-                throw new DirectoryNotFoundException("未找到RT-DETR推理包目录，请确认 76_TDMS_ch1_STFT_RTDETR_全流程推理打包 或 RtdetrInferencePackage 在程序目录附近。");
-
-            return found;
+            return ResolveInferencePackageDirectory(
+                new[] { "76_TDMS_ch1_STFT_RTDETR_全流程推理打包" },
+                RtdetrPipelineScript,
+                "未找到RT-DETR推理包目录，请确认 76_TDMS_ch1_STFT_RTDETR_全流程推理打包 或 RtdetrInferencePackage 在程序目录附近。",
+                "RtdetrInferencePackage");
         }
 
         private string ResolveSixBandPackageDirectory()
         {
-            var candidates = new List<string>
-            {
-                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包_V3",
-                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包",
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SixBandInferencePackage"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包"),
-                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"),
-                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包")
-            };
+            return ResolveInferencePackageDirectory(
+                new[] { "84_TDMS_ch1_正反转六段阈值_便携推理包_V4", "84_TDMS_ch1_正反转六段阈值_便携推理包" },
+                SixBandStrictScript,
+                "未找到六段阈值V4模型推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V4、84_TDMS_ch1_正反转六段阈值_便携推理包 或 SixBandInferencePackage 在程序目录附近。",
+                "SixBandInferencePackage");
+        }
 
-            string dir = AppDomain.CurrentDomain.BaseDirectory;
-            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+        private string ResolveSixBandV5PackageDirectory()
+        {
+            return ResolveInferencePackageDirectory(
+                new[] { "84_TDMS_ch1_正反转六段阈值_便携推理包_V5" },
+                SixBandStrictScript,
+                "未找到六段阈值模型V5版本推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V5 在指定路径或程序目录附近。");
+        }
+
+        private static string ResolveInferencePackageDirectory(string[] packageDirectoryNames, string requiredFileName, string errorMessage, params string[] aliasDirectoryNames)
+        {
+            var candidates = new List<string>();
+            foreach (string root in GetInferenceSearchRoots())
             {
-                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包_V3"));
-                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包"));
-                dir = Directory.GetParent(dir)?.FullName;
+                foreach (string aliasDirectoryName in aliasDirectoryNames)
+                {
+                    candidates.Add(Path.Combine(root, aliasDirectoryName));
+                    candidates.Add(Path.Combine(root, "train", aliasDirectoryName));
+                }
+
+                foreach (string packageDirectoryName in packageDirectoryNames)
+                {
+                    candidates.Add(Path.Combine(root, packageDirectoryName));
+                    candidates.Add(Path.Combine(root, "train", packageDirectoryName));
+                }
             }
 
-            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, SixBandStrictScript)));
+            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, requiredFileName)));
             if (found == null)
-                throw new DirectoryNotFoundException("未找到六段阈值严格模型推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V3、84_TDMS_ch1_正反转六段阈值_便携推理包 或 SixBandInferencePackage 在程序目录附近。");
+                throw new DirectoryNotFoundException(errorMessage);
 
             return found;
         }
 
-        private string ResolveSixBandV2PackageDirectory()
+        private static IEnumerable<string> GetInferenceSearchRoots()
         {
-            var candidates = new List<string>
+            var starts = new[]
             {
-                @"E:\李\BRC公司记录\公司安排\捷和电机测试\捷和电机采集源码\84_TDMS_ch1_正反转六段阈值_便携推理包_V2",
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2"),
-                Path.Combine(Environment.CurrentDirectory, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2")
+                AppDomain.CurrentDomain.BaseDirectory,
+                AppContext.BaseDirectory,
+                Environment.CurrentDirectory
             };
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            string dir = AppDomain.CurrentDomain.BaseDirectory;
-            for (int i = 0; i < 6 && !string.IsNullOrWhiteSpace(dir); i++)
+            foreach (string start in starts)
             {
-                candidates.Add(Path.Combine(dir, "84_TDMS_ch1_正反转六段阈值_便携推理包_V2"));
-                dir = Directory.GetParent(dir)?.FullName;
+                string dir = start;
+                for (int i = 0; i < 12 && !string.IsNullOrWhiteSpace(dir); i++)
+                {
+                    string fullPath = Path.GetFullPath(dir);
+                    if (seen.Add(fullPath))
+                        yield return fullPath;
+
+                    dir = Directory.GetParent(fullPath)?.FullName;
+                }
             }
-
-            string found = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, SixBandStrictScript)));
-            if (found == null)
-                throw new DirectoryNotFoundException("未找到六段阈值模型V2版本推理包目录，请确认 84_TDMS_ch1_正反转六段阈值_便携推理包_V2 在指定路径或程序目录附近。");
-
-            return found;
         }
 
         private static string ParseInferenceResult(string output)
@@ -1515,20 +1712,23 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             string suffix = direction == MotorDirection.Forward ? "正转" : "反转";
             string safeName = SanitizeFileName(string.IsNullOrWhiteSpace(MotorName) ? "Motor" : MotorName.Trim());
-            string label = SanitizeFileName(string.Equals(FileLabelStatus, "NG", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK");
-            string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            return Path.Combine(SaveFolder, label + "_" + safeName + "_" + suffix + "_" + timestamp + ".tdms");
+            string timestamp = string.IsNullOrWhiteSpace(_currentCaptureTimestamp) ? DateTime.Now.ToString("yyyyMMdd_HHmmss") : _currentCaptureTimestamp;
+            return Path.Combine(SaveFolder, safeName + "_" + suffix + "_" + timestamp + ".tdms");
         }
 
         private string BuildPairDataName(string forwardTdms, string reverseTdms)
         {
             string safeName = SanitizeFileName(string.IsNullOrWhiteSpace(MotorName) ? "Motor" : MotorName.Trim());
-            string label = SanitizeFileName(string.Equals(FileLabelStatus, "NG", StringComparison.OrdinalIgnoreCase) ? "NG" : "OK");
             string forwardTimestamp = ExtractFileTimestamp(forwardTdms);
             string reverseTimestamp = ExtractFileTimestamp(reverseTdms);
 
             if (!string.IsNullOrWhiteSpace(forwardTimestamp) && !string.IsNullOrWhiteSpace(reverseTimestamp))
-                return label + "_" + safeName + "_" + forwardTimestamp + "_" + reverseTimestamp;
+            {
+                if (string.Equals(forwardTimestamp, reverseTimestamp, StringComparison.OrdinalIgnoreCase))
+                    return safeName + "_" + forwardTimestamp;
+
+                return safeName + "_" + forwardTimestamp + "_" + reverseTimestamp;
+            }
 
             string forwardName = Path.GetFileNameWithoutExtension(forwardTdms);
             string reverseName = Path.GetFileNameWithoutExtension(reverseTdms);
@@ -1547,6 +1747,19 @@ namespace BRCDAQdemo.Core.ViewModels
             foreach (char c in Path.GetInvalidFileNameChars())
                 fileName = fileName.Replace(c, '_');
             return fileName;
+        }
+
+        private static string GetAvailableFilePath(string directory, string fileNameWithoutExtension, string extension)
+        {
+            string candidate = Path.Combine(directory, fileNameWithoutExtension + extension);
+            int index = 2;
+            while (File.Exists(candidate))
+            {
+                candidate = Path.Combine(directory, fileNameWithoutExtension + "_" + index.ToString(CultureInfo.InvariantCulture) + extension);
+                index++;
+            }
+
+            return candidate;
         }
 
         private void ApplyGeneralSettings(AcquisitionSettings settings)
@@ -1710,7 +1923,9 @@ namespace BRCDAQdemo.Core.ViewModels
             _disposed = true;
             _startCts?.Cancel();
             ResetInferenceProcess();
+            ResetRtdetrProcess();
             _inferenceLock.Dispose();
+            _rtdetrLock.Dispose();
             SafeStopDevice();
             DisconnectCurrentDevice();
             GC.SuppressFinalize(this);

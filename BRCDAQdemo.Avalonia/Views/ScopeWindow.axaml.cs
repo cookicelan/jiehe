@@ -51,11 +51,10 @@ public partial class ScopeWindow : Window, IRenderable
     {
         try
         {
+            _ = _viewModel.PreloadInferenceServiceAsync();
             bool connected = await _viewModel.AutoScanAndConnectAsync();
             if (!connected && !_closing && !_windowCts.IsCancellationRequested)
                 await ErrorDialog.ShowAsync(this, "采集卡已断联", "未扫描到可用采集卡，请检查 USB/网线、电源和驱动后在调试界面点击“扫描/重连”。");
-            else if (connected && !_closing && !_windowCts.IsCancellationRequested)
-                _ = _viewModel.PreloadInferenceServiceAsync();
         }
         catch (ObjectDisposedException)
         {

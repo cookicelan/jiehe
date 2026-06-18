@@ -1,6 +1,0 @@
-numpy==1.26.4
-scipy==1.17.0
-scikit-learn==1.8.0
-joblib==1.5.3
-nptdms==1.10.0
-soundfile==0.13.1

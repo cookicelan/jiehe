@@ -1,2 +1,0 @@
-python infer_tdms_ch1_pair_six_band.py "example_tdms\ch1铁盖端振动_ch2定子端振动_ch5定子端麦克风_ch6侧向麦克风_ch7铁盖端麦克风_OK01_正转_20260527_141303.tdms" "example_tdms\ch1铁盖端振动_ch2定子端振动_ch5定子端麦克风_ch6侧向麦克风_ch7铁盖端麦克风_OK01_反转_20260527_141309.tdms" --output-csv "example_OK_result.csv"
-pause

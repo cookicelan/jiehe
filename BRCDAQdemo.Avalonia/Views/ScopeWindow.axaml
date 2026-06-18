@@ -52,19 +52,15 @@
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="14">
-              <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="设备状态" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="电机名字" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotorName}" MinWidth="260" />
-                <Button Grid.Row="1" Grid.Column="2"
-                        Command="{Binding ToggleFileLabelCommand}"
-                        Content="{Binding ToggleFileLabelButtonText}"
-                        MinWidth="92" />
 
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="信息栏" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
               </Grid>
             </Border>
 
@@ -100,7 +96,7 @@
                     Padding="16,10"
                     MinWidth="240">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="六段阈值严格模型" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="六段阈值V4模型" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NgZeroMissInferenceResultText}" FontSize="22" FontWeight="Bold" />
                 <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -118,7 +114,7 @@
                     Padding="16,10"
                     MinWidth="240">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="六段阈值模型V2版本" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="六段阈值模型V5版本" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestInferenceResultText}" FontSize="22" FontWeight="Bold" />
                 <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -213,6 +209,26 @@
 
             <ScrollViewer Grid.Column="1">
               <StackPanel Spacing="12">
+                <GroupBox Header="最近采集文件">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="正转文件" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding LastForwardFilePath}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBox Text="{Binding ForwardFileNote}" PlaceholderText="正转文件备注" IsEnabled="{Binding CanEditCapturedFiles}" />
+                    <Button Command="{Binding ApplyForwardFileNoteCommand}"
+                            Content="修改正转文件名"
+                            HorizontalAlignment="Stretch"
+                            IsEnabled="{Binding CanEditCapturedFiles}" />
+
+                    <TextBlock Text="反转文件" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding LastReverseFilePath}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBox Text="{Binding ReverseFileNote}" PlaceholderText="反转文件备注" IsEnabled="{Binding CanEditCapturedFiles}" />
+                    <Button Command="{Binding ApplyReverseFileNoteCommand}"
+                            Content="修改反转文件名"
+                            HorizontalAlignment="Stretch"
+                            IsEnabled="{Binding CanEditCapturedFiles}" />
+                  </StackPanel>
+                </GroupBox>
+
                 <GroupBox Header="显示通道">
                   <ItemsControl ItemsSource="{Binding ChannelProperties}">
                     <ItemsControl.ItemTemplate>
@@ -302,10 +318,10 @@
 
               <GroupBox Header="模型阈值">
                 <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
-                  <TextBlock Text="严格模型" VerticalAlignment="Center" />
+                  <TextBlock Text="六段阈值V4模型" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
 
-                  <TextBlock Grid.Row="1" Text="六段阈值模型V2" VerticalAlignment="Center" />
+                  <TextBlock Grid.Row="1" Text="六段阈值模型V5" VerticalAlignment="Center" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
                 </Grid>
               </GroupBox>
