@@ -25,6 +25,12 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.0" />
   </ItemGroup>
+
+  <PropertyGroup Condition="'$(DisableDetrForComparison)' == 'true'">
+    <DefineConstants>$(DefineConstants);DISABLE_DETR_FOR_COMPARISON</DefineConstants>
+  </PropertyGroup>
 
 </Project>

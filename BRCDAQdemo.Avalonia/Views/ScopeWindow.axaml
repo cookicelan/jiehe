@@ -1,15 +1,16 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:BRCDAQdemo.Avalonia.Controls"
         xmlns:converters="clr-namespace:BRCDAQdemo.Avalonia.Converters"
         xmlns:brcsdk="clr-namespace:BRCDAQdemo.Core.Lib;assembly=BRCDAQdemo.Core"
         x:Class="BRCDAQdemo.Avalonia.Views.ScopeWindow"
         x:Name="Root"
-        Width="1360"
-        Height="780"
-        MinWidth="1080"
-        MinHeight="640"
-        Title="{Binding Title}">
+        Width="1600"
+        Height="900"
+        MinWidth="1360"
+        MinHeight="720"
+        Title="{Binding Title}"
+        Icon="/Assets/AppIcon.ico">
 
   <Window.Resources>
     <converters:SampleRateConverter x:Key="SampleRateConverter" />
@@ -18,6 +19,7 @@
     <converters:ImagePathConverter x:Key="ImagePathConverter" />
     <converters:LampBrushConverter x:Key="ForwardLampBrushConverter" OnBrush="#28D17C" />
     <converters:LampBrushConverter x:Key="ReverseLampBrushConverter" OnBrush="#FFB020" />
+    <converters:LampBrushConverter x:Key="IoLampBrushConverter" OnBrush="#28D17C" OffBrush="#3A3D46" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,*">
@@ -29,6 +31,7 @@
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
           <TextBlock Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding MotionConnectionText}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource BrandPrimaryBrush}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
@@ -45,22 +48,71 @@
 
     <TabControl Grid.Row="1" Margin="14">
       <TabItem Header="采集界面">
-        <Grid RowDefinitions="Auto,*" RowSpacing="12">
-          <Grid ColumnDefinitions="2*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+        <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+          <Border Padding="12,4" Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8">
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox Content="采集时实时听音（ch1）" IsChecked="{Binding LiveListeningEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" />
+              <TextBlock Text="耳机音量" VerticalAlignment="Center" />
+              <Slider Minimum="0" Maximum="100" Value="{Binding LiveListeningVolume}" Width="150" Margin="8,0" />
+              <TextBlock Text="{Binding LiveListeningVolume, StringFormat={}{0:0}%}" VerticalAlignment="Center" Margin="0,0,16,0" />
+              <TextBlock Text="{Binding LiveListeningStatus}" VerticalAlignment="Center" Foreground="{DynamicResource BrandPrimaryBrush}" Margin="0,0,16,0" />
+              <TextBlock Text="耳机请设为Windows默认输出；采集结束自动静音" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </WrapPanel>
+          </Border>
+          <Grid Grid.Row="1" ColumnDefinitions="2.8*,64,64,1.1*,*" ColumnSpacing="12">
             <Border Background="{DynamicResource SurfaceCardBrush}"
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="14">
-              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="设备状态" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" />
+              <Grid ColumnDefinitions="3*,2*" ColumnSpacing="14">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="设备状态" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" TextWrapping="Wrap" />
 
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="电机名字" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotorName}" MinWidth="260" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="电机型号" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MotorModelOptions}" SelectedItem="{Binding MotorModel, Mode=TwoWay}" MinWidth="220" />
 
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="信息栏" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="电机系列" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding MotorSeriesOptions}" SelectedItem="{Binding MotorSeries, Mode=TwoWay}" MinWidth="220" />
+
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="产线" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding ProductionLineOptions}" SelectedItem="{Binding ProductionLine, Mode=TwoWay}" MinWidth="220" />
+
+                  <TextBlock Grid.Row="4" Grid.Column="0" Text="OK/NG标签" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="4"
+                            Grid.Column="1"
+                            ItemsSource="{Binding FileLabelOptions}"
+                            SelectedItem="{Binding FileLabelStatus, Mode=TwoWay}"
+                            ToolTip.Tip="新采集文件名会带 OK/NG 标签，供后续监督训练使用" />
+                </Grid>
+
+                <Border Grid.Column="1"
+                        Background="#171B23"
+                        BorderBrush="{DynamicResource BrandPrimaryBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="14">
+                  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                    <TextBlock Text="信息栏"
+                               Foreground="{DynamicResource BrandPrimaryBrush}"
+                               FontSize="16"
+                               FontWeight="Bold" />
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding StatusMessage}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Row="2" Spacing="4">
+                      <TextBlock Text="异常提示" Foreground="#FF6B6B" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding AcquisitionAlarmText}"
+                                 Foreground="#FF6B6B"
+                                 FontWeight="SemiBold"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
               </Grid>
             </Border>
 
@@ -93,16 +145,20 @@
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="16,10"
-                    MinWidth="240">
+                    Padding="16,10">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="六段阈值V4模型" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="异常指数检测" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NgZeroMissInferenceResultText}" FontSize="22" FontWeight="Bold" />
-                <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Text="异常指数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NgZeroMissInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="3" Text="分段" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NgZeroMissInferenceThresholdText}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="依据" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="3"
+                           Grid.Column="1"
+                           Text="{Binding NgZeroMissInferenceThresholdText}"
+                           MaxHeight="56"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" />
               </Grid>
             </Border>
 
@@ -111,103 +167,83 @@
                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="16,10"
-                    MinWidth="240">
+                    Padding="16,10">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="六段阈值模型V5版本" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BalancedBestInferenceResultText}" FontSize="22" FontWeight="Bold" />
-                <TextBlock Grid.Row="2" Text="分数" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BalancedBestInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="3" Text="分段" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BalancedBestInferenceThresholdText}" TextWrapping="Wrap" />
-              </Grid>
-            </Border>
-
-            <Border Grid.Column="5"
-                    Background="{DynamicResource SurfaceCardBrush}"
-                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="16,10"
-                    MinWidth="220">
-              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="RT-DETR时频图" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Text="综合" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RtdetrInferenceResultText}" FontSize="22" FontWeight="Bold" />
+                <TextBlock Grid.ColumnSpan="2"
+                           Text="突变异音检测"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="状态" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetrResultText}" FontSize="22" FontWeight="Bold" />
                 <TextBlock Grid.Row="2" Text="正转" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RtdetrForwardResultText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetrForwardText}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Grid.Row="3" Text="反转" Foreground="{DynamicResource TextSecondaryBrush}" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RtdetrReverseResultText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetrReverseText}" FontWeight="SemiBold" TextWrapping="Wrap" />
               </Grid>
             </Border>
           </Grid>
 
-          <Grid Grid.Row="1" ColumnDefinitions="*,260" ColumnSpacing="12">
-            <TabControl>
-              <TabItem Header="时域图">
-                <Border CornerRadius="8"
-                        ClipToBounds="True"
-                        Background="{DynamicResource SurfaceCardBrush}"
-                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                        BorderThickness="1">
-                  <controls:AvaPlot Name="WavePlot" />
-                </Border>
-              </TabItem>
+          <Border Grid.Row="2"
+                  IsVisible="{Binding InferenceBusy}"
+                  Background="{DynamicResource SurfaceCardBrush}"
+                  BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Padding="12,8">
+            <Grid ColumnDefinitions="180,*,60" ColumnSpacing="12">
+              <TextBlock Text="{Binding InferenceProgressText}" VerticalAlignment="Center" />
+              <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding InferenceProgress}" Height="14" />
+              <TextBlock Grid.Column="2"
+                         Text="{Binding InferenceProgress, StringFormat={}{0:0}%}"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </Border>
 
-              <TabItem Header="箱线图">
-                <Border CornerRadius="8"
-                        ClipToBounds="True"
-                        Background="{DynamicResource SurfaceCardBrush}"
-                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                        BorderThickness="1">
-                  <Image Source="{Binding Top8FeatureImagePath, Converter={StaticResource ImagePathConverter}}"
-                         Stretch="Uniform"
-                         Margin="10"
-                         DoubleTapped="Top8FeatureImage_DoubleTapped"
-                         ToolTip.Tip="双击打开大图" />
-                </Border>
-              </TabItem>
-
-              <TabItem Header="时频图">
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                  <Border CornerRadius="8"
-                          ClipToBounds="True"
-                          Background="{DynamicResource SurfaceCardBrush}"
-                          BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                          BorderThickness="1">
-                    <Grid RowDefinitions="Auto,*">
-                      <TextBlock Text="正转时频图" Margin="10,8,10,4" FontWeight="SemiBold" />
-                      <Image Grid.Row="1"
-                             Source="{Binding RtdetrForwardImagePath, Converter={StaticResource ImagePathConverter}}"
-                             Stretch="Uniform"
-                             Margin="10"
-                             DoubleTapped="RtdetrForwardImage_DoubleTapped"
-                             ToolTip.Tip="双击打开大图" />
-                    </Grid>
-                  </Border>
-
-                  <Border Grid.Column="1"
-                          CornerRadius="8"
-                          ClipToBounds="True"
-                          Background="{DynamicResource SurfaceCardBrush}"
-                          BorderBrush="{DynamicResource SurfaceBorderBrush}"
-                          BorderThickness="1">
-                    <Grid RowDefinitions="Auto,*">
-                      <TextBlock Text="反转时频图" Margin="10,8,10,4" FontWeight="SemiBold" />
-                      <Image Grid.Row="1"
-                             Source="{Binding RtdetrReverseImagePath, Converter={StaticResource ImagePathConverter}}"
-                             Stretch="Uniform"
-                             Margin="10"
-                             DoubleTapped="RtdetrReverseImage_DoubleTapped"
-                             ToolTip.Tip="双击打开大图" />
-                    </Grid>
-                  </Border>
+          <Grid Grid.Row="3" ColumnDefinitions="*,*,260" ColumnSpacing="12">
+            <Grid RowDefinitions="*,*" RowSpacing="12">
+              <Border CornerRadius="8"
+                      ClipToBounds="True"
+                      Background="{DynamicResource SurfaceCardBrush}"
+                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                      BorderThickness="1">
+                <Grid RowDefinitions="Auto,*">
+                  <TextBlock Text="正转 · 时域波形" Margin="12,8,12,4" FontWeight="SemiBold" />
+                  <controls:AvaPlot Grid.Row="1" Name="WavePlot" />
                 </Grid>
-              </TabItem>
-            </TabControl>
+              </Border>
 
-            <ScrollViewer Grid.Column="1">
+              <Border Grid.Row="1"
+                      CornerRadius="8"
+                      ClipToBounds="True"
+                      Background="{DynamicResource SurfaceCardBrush}"
+                      BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                      BorderThickness="1">
+                <Grid RowDefinitions="Auto,*">
+                  <TextBlock Text="反转 · 时域波形" Margin="12,8,12,4" FontWeight="SemiBold" />
+                  <controls:AvaPlot Grid.Row="1" Name="ReverseWavePlot" />
+                </Grid>
+              </Border>
+            </Grid>
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,*" RowSpacing="8">
+              <StackPanel Spacing="4" Margin="8,6">
+                <TextBlock Text="突变异音检测" FontSize="18" FontWeight="SemiBold" />
+                <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding DetrBusy}" />
+              </StackPanel>
+              <Grid Grid.Row="1" RowDefinitions="Auto,*">
+                <TextBlock Text="正转" Margin="8,2" />
+                <Image Grid.Row="1" Source="{Binding DetrForwardImagePath, Converter={StaticResource ImagePathConverter}}"
+                       Stretch="Uniform" Margin="6" DoubleTapped="DetrForwardImage_DoubleTapped" ToolTip.Tip="双击打开大图" />
+              </Grid>
+              <Grid Grid.Row="2" RowDefinitions="Auto,*">
+                <TextBlock Text="反转" Margin="8,2" />
+                <Image Grid.Row="1" Source="{Binding DetrReverseImagePath, Converter={StaticResource ImagePathConverter}}"
+                       Stretch="Uniform" Margin="6" DoubleTapped="DetrReverseImage_DoubleTapped" ToolTip.Tip="双击打开大图" />
+              </Grid>
+            </Grid>
+
+            <ScrollViewer Grid.Column="2">
               <StackPanel Spacing="12">
                 <GroupBox Header="最近采集文件">
                   <StackPanel Spacing="10">
@@ -229,6 +265,52 @@
                   </StackPanel>
                 </GroupBox>
 
+                <GroupBox Header="人工复判">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding ManualReviewStatusText}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,*" RowSpacing="8" ColumnSpacing="8">
+                      <Button Classes="primary"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="1_高置信OK"
+                              Content="1_高置信OK"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                      <Button Grid.Column="1"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="2_高置信NG"
+                              Content="2_高置信NG"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                      <Button Grid.Row="1"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="3_倾向OK"
+                              Content="3_倾向OK"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                      <Button Grid.Row="1" Grid.Column="1"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="4_倾向NG"
+                              Content="4_倾向NG"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                      <Button Grid.Row="2"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="5_弱倾向OK"
+                              Content="5_弱倾向OK"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                      <Button Grid.Row="2" Grid.Column="1"
+                              Command="{Binding ApplyManualReviewSelectionCommand}"
+                              CommandParameter="6_弱倾向NG"
+                              Content="6_弱倾向NG"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding CanMarkManualReview}" />
+                    </Grid>
+                  </StackPanel>
+                </GroupBox>
+
                 <GroupBox Header="显示通道">
                   <ItemsControl ItemsSource="{Binding ChannelProperties}">
                     <ItemsControl.ItemTemplate>
@@ -243,22 +325,379 @@
 
                 <GroupBox Header="坐标轴">
                   <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="8">
-                    <TextBlock Text="X下限" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1" Name="XAxisMinText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
-                    <TextBlock Grid.Row="1" Text="X上限" VerticalAlignment="Center" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Name="XAxisMaxText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
+                    <TextBlock Text="X下限（固定）" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Name="XAxisMinText" Text="0" IsReadOnly="True" />
+                    <TextBlock Grid.Row="1" Text="X上限（固定）" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Name="XAxisMaxText" Text="3" IsReadOnly="True" />
                     <TextBlock Grid.Row="2" Text="Y下限" VerticalAlignment="Center" />
                     <TextBox Grid.Row="2" Grid.Column="1" Name="YAxisMinText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
                     <TextBlock Grid.Row="3" Text="Y上限" VerticalAlignment="Center" />
                     <TextBox Grid.Row="3" Grid.Column="1" Name="YAxisMaxText" LostFocus="AxisTextBox_LostFocus" KeyDown="AxisTextBox_KeyDown" />
-                    <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="8">
-                      <Button Content="自动X轴" Click="AutoXAxis_Click" />
-                      <Button Grid.Column="1" Content="自动Y轴" Click="AutoYAxis_Click" />
-                    </Grid>
+                    <Button Grid.Row="4" Grid.ColumnSpan="2" Content="自动Y轴" Click="AutoYAxis_Click" />
                   </Grid>
                 </GroupBox>
               </StackPanel>
             </ScrollViewer>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="数据回放">
+        <Grid ColumnDefinitions="430,*" ColumnSpacing="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <GroupBox Header="最近采集">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="正转文件" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding LastForwardFilePath}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <Button Command="{Binding ReplayLastForwardCommand}"
+                          Content="复听正转"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding CanReplayLastForward}" />
+
+                  <TextBlock Text="反转文件" FontWeight="SemiBold" Margin="0,8,0,0" />
+                  <TextBlock Text="{Binding LastReverseFilePath}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <Button Command="{Binding ReplayLastReverseCommand}"
+                          Content="复听反转"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding CanReplayLastReverse}" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="历史数据">
+                <StackPanel Spacing="10">
+                  <TextBox Text="{Binding ReplaySelectedFilePath}" PlaceholderText="选择或粘贴TDMS文件路径" />
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Content="选择TDMS"
+                            Click="SelectReplayTdms_Click"
+                            HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="1"
+                            Command="{Binding ReplaySelectedFileCommand}"
+                            Content="播放文件"
+                            HorizontalAlignment="Stretch"
+                            IsEnabled="{Binding CanReplaySelectedFile}" />
+                  </Grid>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="实时听音">
+                <TextBlock Margin="0,6" Text="请在采集界面开启实时听音。仅正转、反转实际采集期间播放ch1振动信号，采集结束自动静音。" TextWrapping="Wrap" />
+              </GroupBox>
+
+              <GroupBox Header="音频尺度">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
+                  <TextBlock Text="满量程(g)" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1"
+                           Text="{Binding PlaybackFullScaleG}"
+                           ToolTip.Tip="固定换算比例；不对单条TDMS归一化，该值越大整体音量越小。" />
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
+                             Text="{Binding ReplayStatusText}"
+                             TextWrapping="Wrap"
+                             Foreground="{DynamicResource BrandPrimaryBrush}" />
+                  <Button Grid.Row="2"
+                          Grid.ColumnSpan="2"
+                          Command="{Binding StopReplayCommand}"
+                          Content="停止回放"
+                          HorizontalAlignment="Stretch" />
+                </Grid>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border Grid.Column="1"
+                  Background="{DynamicResource SurfaceCardBrush}"
+                  BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Padding="18">
+            <StackPanel Spacing="12">
+              <TextBlock Text="回放状态" FontSize="20" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding ReplayStatusText}" TextWrapping="Wrap" />
+              <TextBlock Text="回放会优先使用ch1通道，并按固定满量程转换为16位单声道WAV。" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="运动控制">
+        <Grid ColumnDefinitions="430,*" ColumnSpacing="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <GroupBox Header="ECI2A18B连接">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding MotionConnectionText}" FontWeight="SemiBold" />
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock Text="IP" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding MotionControllerIp}" IsEnabled="{Binding !MotionConnected}" />
+                    <Button Grid.Column="2" Command="{Binding ConnectMotionControllerCommand}" Content="连接/重连" IsEnabled="{Binding !Started}" />
+                    <Button Grid.Column="3" Command="{Binding DisconnectMotionControllerCommand}" Content="断开" IsEnabled="{Binding !Started}" />
+                  </Grid>
+                  <TextBlock Text="{Binding MotionStatusText}" Foreground="{DynamicResource BrandPrimaryBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MotionIoUpdatedText, StringFormat=最后刷新：{0}}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <CheckBox IsChecked="{Binding LiveMotionEnabled}"
+                            IsEnabled="{Binding MotionConnected}"
+                            Content="允许真实输出（确认现场无人处于机构运动范围内后再勾选）" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="流程参数">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,120" RowSpacing="8" ColumnSpacing="10">
+                  <TextBlock Text="顶针到位最短等待(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding FixtureSettleSeconds}" />
+                  <TextBlock Grid.Row="1" Text="绿灯后正转等待(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotorSpinupDelaySeconds}" ToolTip.Tip="给人工按下通电按钮并让电机升至匀速的时间" />
+                  <TextBlock Grid.Row="2" Text="气缸到位超时(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CylinderTimeoutSeconds}" />
+                  <TextBlock Grid.Row="3" Text="单方向采集(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="3"
+                           Grid.Column="1"
+                           Text="{Binding AcquisitionSeconds}"
+                           IsReadOnly="True"
+                           ToolTip.Tip="单方向采集时长固定为3秒" />
+                  <TextBlock Grid.Row="4" Text="正反转等待(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ReverseIntervalSeconds}" />
+                </Grid>
+              </GroupBox>
+
+              <GroupBox Header="输入逻辑">
+                <StackPanel Spacing="8">
+                  <CheckBox IsChecked="{Binding LimitInputActiveWhenOne}" Content="SQ1～SQ6：原始输入=1时视为限位有效" />
+                  <CheckBox IsChecked="{Binding MotorPresentWhenOne}" Content="IN7：原始输入=1时视为检测到电机" />
+                  <TextBlock Text="先观察右侧原始值再设置；NPN/常闭接法可能需要取消勾选。"
+                             Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="手动调试（仅非自动流程）">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*,*" RowSpacing="8" ColumnSpacing="8">
+                  <TextBlock Text="机构" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1" Text="到工作位" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="2" Text="回原位" FontWeight="SemiBold" />
+
+                  <TextBlock Grid.Row="1" Text="CY1 顶针气缸" VerticalAlignment="Center" />
+                  <Button Grid.Row="1" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY1_ON" Content="OUT1=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="1" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY1_OFF" Content="OUT1=0" IsEnabled="{Binding ManualMotionEnabled}" />
+
+                  <TextBlock Grid.Row="2" Text="CY2 供电下压" VerticalAlignment="Center" />
+                  <Button Grid.Row="2" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY2_ON" Content="OUT2=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="2" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY2_OFF" Content="OUT2=0" IsEnabled="{Binding ManualMotionEnabled}" />
+
+                  <TextBlock Grid.Row="3" Text="CY3 供电横移" VerticalAlignment="Center" />
+                  <Button Grid.Row="3" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY3_ON" Content="OUT3=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="3" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY3_OFF" Content="OUT3=0" IsEnabled="{Binding ManualMotionEnabled}" />
+                </Grid>
+              </GroupBox>
+
+              <Button Classes="primary" Command="{Binding ReturnAllCylindersCommand}" Content="全部按安全顺序回原位" IsEnabled="{Binding ManualMotionEnabled}" />
+              <Button Command="{Binding SaveSettingsCommand}" Content="保存运动控制设置" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <ScrollViewer Grid.Column="1">
+            <StackPanel Spacing="12">
+              <GroupBox Header="数字输入原始状态（绿色=控制卡读到1）">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="24,100,*" RowSpacing="10" ColumnSpacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="{Binding SensorCylinderHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Column="1" Text="IN1 / SQ1" />
+                  <TextBlock Grid.Column="2" Text="顶针气缸原位" />
+                  <Border Grid.Row="1" Width="14" Height="14" CornerRadius="7" Background="{Binding SensorCylinderWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="IN2 / SQ2" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="顶针气缸工作位" />
+                  <Border Grid.Row="2" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="IN3 / SQ3" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="供电下压气缸原位" />
+                  <Border Grid.Row="3" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="IN4 / SQ4" />
+                  <TextBlock Grid.Row="3" Grid.Column="2" Text="供电下压气缸工作位" />
+                  <Border Grid.Row="4" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="IN5 / SQ5" />
+                  <TextBlock Grid.Row="4" Grid.Column="2" Text="供电横移气缸原位" />
+                  <Border Grid.Row="5" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="IN6 / SQ6" />
+                  <TextBlock Grid.Row="5" Grid.Column="2" Text="供电横移气缸工作位" />
+                  <Border Grid.Row="6" Width="14" Height="14" CornerRadius="7" Background="{Binding MotorPresentInput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="6" Grid.Column="1" Text="IN7" />
+                  <TextBlock Grid.Row="6" Grid.Column="2" Text="对射传感器 / 电机在位" />
+                </Grid>
+              </GroupBox>
+
+              <GroupBox Header="数字输出回读（绿色=控制卡回读1）">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="24,100,*" RowSpacing="10" ColumnSpacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="{Binding SensorValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Column="1" Text="OUT1 / CY1" />
+                  <TextBlock Grid.Column="2" Text="顶针气缸电磁阀" />
+                  <Border Grid.Row="1" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="OUT2 / CY2" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="供电下压气缸电磁阀" />
+                  <Border Grid.Row="2" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="OUT3 / CY3" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="供电横移气缸电磁阀" />
+                </Grid>
+              </GroupBox>
+
+              <GroupBox Header="自动流程顺序">
+                <TextBlock Text="检查电机和三个原位 → CY3供电横移到位 → CY2供电下降到位 → CY1顶针到位 → 通道1稳定检测 → 正转绿灯及升速倒计时 → 正转采集 → 等待人工切换 → 反转采集 → CY1、CY2、CY3依次回原位 → 分析输出结果"
+                           TextWrapping="Wrap" />
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="历史推理">
+        <Grid ColumnDefinitions="500,*" ColumnSpacing="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <GroupBox Header="选择模型">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="选择本次历史推理使用的异常指数模型" FontWeight="SemiBold" />
+                  <TextBox Text="{Binding HistoricalInferenceModelPath}" PlaceholderText="选择模型文件或配套推理程序" />
+                  <Button Content="选择模型文件"
+                          Click="SelectHistoricalModel_Click"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding !HistoricalInferenceBusy}" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="选择历史数据">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="选择存放正转、反转 TDMS 的文件夹" FontWeight="SemiBold" />
+                  <TextBox Text="{Binding HistoricalInferenceDataFolder}" PlaceholderText="例如：D:\数据保存\2026_08_26" />
+                  <Button Content="选择数据文件夹"
+                          Click="SelectHistoricalDataFolder_Click"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding !HistoricalInferenceBusy}" />
+                  <TextBlock Text="程序会优先按同一时间戳配对；没有时间戳时，按去掉正转/反转后的同名规则配对。"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </GroupBox>
+
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <Button Classes="primary"
+                        Command="{Binding StartHistoricalInferenceCommand}"
+                        Content="扫描并推理"
+                        IsEnabled="{Binding CanStartHistoricalInference}" />
+                <Button Grid.Column="1"
+                        Command="{Binding ContinueHistoricalInferenceCommand}"
+                        Content="继续完整样本"
+                        IsEnabled="{Binding CanContinueHistoricalInference}" />
+                <Button Grid.Column="2"
+                        Command="{Binding CancelHistoricalInferenceCommand}"
+                        Content="取消"
+                        IsEnabled="{Binding CanCancelHistoricalInference}" />
+              </Grid>
+
+              <GroupBox Header="历史推理进度">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock Text="{Binding HistoricalInferenceStatusText}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Text="{Binding HistoricalInferenceProgress, StringFormat={}{0:0}%}" />
+                  </Grid>
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding HistoricalInferenceProgress}" Height="18" />
+                  <TextBlock Text="{Binding HistoricalInferenceDetailText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBlock Text="{Binding HistoricalInferenceMissingSummary}" TextWrapping="Wrap" Foreground="#FFB020" />
+                  <TextBlock Text="{Binding HistoricalInferenceResultWorkbookPath}" TextWrapping="Wrap" Foreground="{DynamicResource BrandPrimaryBrush}" />
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <GroupBox Grid.Column="1" Header="扫描结果预览">
+            <ListBox ItemsSource="{Binding HistoricalInferencePreviewRows}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </GroupBox>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="模型训练">
+        <Grid ColumnDefinitions="500,*" ColumnSpacing="14">
+          <ScrollViewer>
+            <StackPanel Spacing="12">
+              <GroupBox Header="训练数据">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="选择已采集 TDMS 所在目录" FontWeight="SemiBold" />
+                  <TextBox Text="{Binding TrainingDataFolder}" PlaceholderText="例如：D:\电机采集数据" />
+                  <Button Command="{Binding UseCurrentSaveFolderForTrainingCommand}"
+                          Content="使用当前采集保存目录"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding CanStartTraining}" />
+                  <TextBlock Text="文件名必须含 OK 或 NG，并含正转或反转；去掉方向文字后其余名称相同即可自动配对，也支持 NG001 等编号。"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="训练输出">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="每次训练都会在下方目录新建时间戳子目录，不覆盖历史模型。" TextWrapping="Wrap" />
+                  <TextBox Text="{Binding TrainingOutputRoot}" PlaceholderText="模型训练输出根目录" />
+                </StackPanel>
+              </GroupBox>
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Classes="primary"
+                        Command="{Binding StartModelTrainingCommand}"
+                        Content="开始重新训练"
+                        IsEnabled="{Binding CanStartTraining}" />
+                <Button Grid.Column="1"
+                        Command="{Binding CancelModelTrainingCommand}"
+                        Content="取消训练"
+                        IsEnabled="{Binding CanCancelTraining}" />
+              </Grid>
+
+              <GroupBox Header="训练进度">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock Text="{Binding TrainingStatusText}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Text="{Binding TrainingProgress, StringFormat={}{0:0}%}" />
+                  </Grid>
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding TrainingProgress}" Height="18" />
+                  <TextBlock Text="{Binding TrainingDetailText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="载入或切换模型">
+                <StackPanel Spacing="8">
+                  <TextBox Text="{Binding ActiveCustomModelPath}" PlaceholderText="粘贴已有 .joblib 模型的完整路径" />
+                  <Button Command="{Binding LoadCustomModelCommand}"
+                          Content="校验并载入此模型"
+                          IsEnabled="{Binding CanStartTraining}" />
+                  <TextBlock Text="{Binding CustomModelStateText}" TextWrapping="Wrap" Foreground="{DynamicResource BrandPrimaryBrush}" />
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+            <GroupBox Header="自训练模型最近一次推理">
+              <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="120,*" RowSpacing="8" ColumnSpacing="10" Margin="4">
+                <TextBlock Text="判断结果" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding CustomInferenceResultText}" FontSize="24" FontWeight="Bold" />
+                <TextBlock Grid.Row="1" Text="异常指数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CustomInferenceScoreText}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Text="分级结果" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CustomInferenceThresholdText}" TextWrapping="Wrap" />
+              </Grid>
+            </GroupBox>
+
+            <GroupBox Grid.Row="1" Header="训练与推理日志">
+              <ListBox Name="TrainingLogList"
+                       ItemsSource="{Binding Logs}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </GroupBox>
           </Grid>
         </Grid>
       </TabItem>
@@ -301,10 +740,14 @@
                   <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PointCount}" />
 
                   <TextBlock Grid.Row="2" Text="采集时间(秒)" VerticalAlignment="Center" />
-                  <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding AcquisitionSeconds}" />
+                  <TextBox Grid.Row="2"
+                           Grid.Column="1"
+                           Text="{Binding AcquisitionSeconds}"
+                           IsReadOnly="True"
+                           ToolTip.Tip="单方向采集时长固定为3秒" />
 
-                  <TextBlock Grid.Row="3" Text="开始延时(秒)" VerticalAlignment="Center" />
-                  <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding StartDelaySeconds}" />
+                  <TextBlock Grid.Row="3" Text="绿灯后正转等待(秒)" VerticalAlignment="Center" />
+                  <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding MotorSpinupDelaySeconds}" ToolTip.Tip="给人工按下通电按钮并让电机升至匀速的时间" />
 
                   <TextBlock Grid.Row="4" Text="正反转间隔(秒)" VerticalAlignment="Center" />
                   <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ReverseIntervalSeconds}" />
@@ -316,13 +759,67 @@
                 <TextBox Text="{Binding SaveFolder}" />
               </GroupBox>
 
-              <GroupBox Header="模型阈值">
-                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
-                  <TextBlock Text="六段阈值V4模型" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
+              <GroupBox Header="电机信息选项">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*,*,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                  <TextBlock Text="型号" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1"
+                            ItemsSource="{Binding MotorModelOptions}"
+                            SelectedItem="{Binding MotorModel, Mode=TwoWay}"
+                            MinWidth="110" />
+                  <TextBox Grid.Column="2"
+                           Text="{Binding NewMotorModelOption}"
+                           PlaceholderText="新增型号" />
+                  <Button Grid.Column="3"
+                          Command="{Binding AddMotorModelOptionCommand}"
+                          Content="新增" />
+                  <Button Grid.Column="4"
+                          Command="{Binding RemoveMotorModelOptionCommand}"
+                          Content="删除" />
 
-                  <TextBlock Grid.Row="1" Text="六段阈值模型V5" VerticalAlignment="Center" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="六段固定阈值" VerticalAlignment="Center" />
+                  <TextBlock Grid.Row="1" Text="系列" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="1"
+                            Grid.Column="1"
+                            ItemsSource="{Binding MotorSeriesOptions}"
+                            SelectedItem="{Binding MotorSeries, Mode=TwoWay}"
+                            MinWidth="110" />
+                  <TextBox Grid.Row="1"
+                           Grid.Column="2"
+                           Text="{Binding NewMotorSeriesOption}"
+                           PlaceholderText="新增系列" />
+                  <Button Grid.Row="1"
+                          Grid.Column="3"
+                          Command="{Binding AddMotorSeriesOptionCommand}"
+                          Content="新增" />
+                  <Button Grid.Row="1"
+                          Grid.Column="4"
+                          Command="{Binding RemoveMotorSeriesOptionCommand}"
+                          Content="删除" />
+
+                  <TextBlock Grid.Row="2" Text="产线" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="2"
+                            Grid.Column="1"
+                            ItemsSource="{Binding ProductionLineOptions}"
+                            SelectedItem="{Binding ProductionLine, Mode=TwoWay}"
+                            MinWidth="110" />
+                  <TextBox Grid.Row="2"
+                           Grid.Column="2"
+                           Text="{Binding NewProductionLineOption}"
+                           PlaceholderText="新增产线" />
+                  <Button Grid.Row="2"
+                          Grid.Column="3"
+                          Command="{Binding AddProductionLineOptionCommand}"
+                          Content="新增" />
+                  <Button Grid.Row="2"
+                          Grid.Column="4"
+                          Command="{Binding RemoveProductionLineOptionCommand}"
+                          Content="删除" />
+                </Grid>
+              </GroupBox>
+
+              <GroupBox Header="模型阈值">
+                <Grid ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
+                  <TextBlock Text="异常指数模型" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="固定分级标准" VerticalAlignment="Center" />
                 </Grid>
               </GroupBox>
 
@@ -357,7 +854,8 @@
           </ScrollViewer>
 
           <GroupBox Grid.Column="1" Header="日志信息">
-            <ListBox ItemsSource="{Binding Logs}"
+            <ListBox Name="DebugLogList"
+                     ItemsSource="{Binding Logs}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
                 <DataTemplate>

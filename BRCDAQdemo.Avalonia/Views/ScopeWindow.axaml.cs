@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using BRCDAQdemo.Core;
 using BRCDAQdemo.Core.ViewModels;
@@ -9,6 +10,7 @@ using ScottPlot;
 using ScottPlot.DataSources;
 using ScottPlot.Plottables;
 using System;
+using System.Collections.Specialized;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -19,17 +21,19 @@ using System.Threading.Tasks;
 
 namespace BRCDAQdemo.Avalonia.Views;
 
-public partial class ScopeWindow : Window, IRenderable
+public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
 {
     private static readonly ScottPlot.Palettes.Category10 Palette = new();
     private const int MaxDisplayPointsPerChannel = 20000;
+    private const double FixedWaveformDurationSeconds = 3;
     private readonly SemaphoreSlim _renderLock = new(1, 1);
     private readonly ScopeWindowViewModel _viewModel;
     private readonly CancellationTokenSource _windowCts = new();
-    private bool _autoX = true;
     private bool _autoY = true;
     private bool _closing;
     private int _exitStarted;
+    private readonly HashSet<Key> _pressedShortcutKeys = new();
+    private bool _startShortcutArmed = true;
 
     public ScopeWindow()
     {
@@ -44,36 +48,81 @@ public partial class ScopeWindow : Window, IRenderable
             FileWriter = new MinimalTdmsWriter()
         };
         DataContext = _viewModel;
+        _viewModel.Logs.CollectionChanged += Logs_CollectionChanged;
         Opened += ScopeWindow_Opened;
+        KeyDown += ScopeWindow_KeyDown;
+        KeyUp += ScopeWindow_KeyUp;
     }
 
-    private async void ScopeWindow_Opened(object? sender, EventArgs e)
+    private void ScopeWindow_Opened(object? sender, EventArgs e)
+    {
+        _ = StartStartupTasksAsync();
+    }
+
+    private async Task StartStartupTasksAsync()
     {
         try
         {
-            _ = _viewModel.PreloadInferenceServiceAsync();
-            bool connected = await _viewModel.AutoScanAndConnectAsync();
-            if (!connected && !_closing && !_windowCts.IsCancellationRequested)
-                await ErrorDialog.ShowAsync(this, "采集卡已断联", "未扫描到可用采集卡，请检查 USB/网线、电源和驱动后在调试界面点击“扫描/重连”。");
+            if (Environment.GetCommandLineArgs().Contains("--offline"))
+            {
+                await _viewModel.PreloadInferenceServiceAsync();
+                return;
+            }
+            await Task.WhenAll(
+                _viewModel.AutoConnectHardwareAndEnableLiveOutputAsync(),
+                _viewModel.PreloadInferenceServiceAsync());
         }
-        catch (ObjectDisposedException)
+        catch
         {
         }
+    }
+
+    private async void ScopeWindow_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.Control)
+            return;
+
+        if (e.Key != Key.J && e.Key != Key.K && e.Key != Key.L)
+            return;
+
+        e.Handled = true;
+        _pressedShortcutKeys.Add(e.Key);
+        if (!_startShortcutArmed)
+            return;
+
+        if (!_pressedShortcutKeys.Contains(Key.J) || !_pressedShortcutKeys.Contains(Key.K) || !_pressedShortcutKeys.Contains(Key.L))
+            return;
+
+        _startShortcutArmed = false;
+        await _viewModel.StartFromShortcutAsync();
+    }
+
+    private void ScopeWindow_KeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.J || e.Key == Key.K || e.Key == Key.L)
+            _pressedShortcutKeys.Remove(e.Key);
+
+        if (e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl || _pressedShortcutKeys.Count == 0)
+            _startShortcutArmed = true;
     }
 
     private void ApplyDarkTheme()
     {
-        WavePlot.Plot.FigureBackground.Color = new Color("#1c1c1e");
-        WavePlot.Plot.Axes.Color(new Color("#888888"));
-        WavePlot.Plot.Grid.XAxisStyle.FillColor1 = new Color("#888888").WithAlpha(10);
-        WavePlot.Plot.Grid.YAxisStyle.FillColor1 = new Color("#888888").WithAlpha(10);
-        WavePlot.Plot.Grid.XAxisStyle.MajorLineStyle.Color = Colors.White.WithAlpha(15);
-        WavePlot.Plot.Grid.YAxisStyle.MajorLineStyle.Color = Colors.White.WithAlpha(15);
-        WavePlot.Plot.Grid.XAxisStyle.MinorLineStyle.Color = Colors.White.WithAlpha(5);
-        WavePlot.Plot.Grid.YAxisStyle.MinorLineStyle.Color = Colors.White.WithAlpha(5);
-        WavePlot.Plot.Grid.XAxisStyle.MinorLineStyle.Width = 1;
-        WavePlot.Plot.Grid.YAxisStyle.MinorLineStyle.Width = 1;
-        WavePlot.Plot.Axes.Margins(0, 0);
+        foreach (var plot in new[] { WavePlot, ReverseWavePlot })
+        {
+            plot.Plot.FigureBackground.Color = new Color("#1c1c1e");
+            plot.Plot.Axes.Color(new Color("#888888"));
+            plot.Plot.Grid.XAxisStyle.FillColor1 = new Color("#888888").WithAlpha(10);
+            plot.Plot.Grid.YAxisStyle.FillColor1 = new Color("#888888").WithAlpha(10);
+            plot.Plot.Grid.XAxisStyle.MajorLineStyle.Color = Colors.White.WithAlpha(15);
+            plot.Plot.Grid.YAxisStyle.MajorLineStyle.Color = Colors.White.WithAlpha(15);
+            plot.Plot.Grid.XAxisStyle.MinorLineStyle.Color = Colors.White.WithAlpha(5);
+            plot.Plot.Grid.YAxisStyle.MinorLineStyle.Color = Colors.White.WithAlpha(5);
+            plot.Plot.Grid.XAxisStyle.MinorLineStyle.Width = 1;
+            plot.Plot.Grid.YAxisStyle.MinorLineStyle.Width = 1;
+            plot.Plot.Axes.Margins(0, 0);
+            plot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
+        }
         WavePlot.PointerReleased += WavePlot_PointerReleased;
         WavePlot.DoubleTapped += WavePlot_DoubleTapped;
     }
@@ -81,18 +130,22 @@ public partial class ScopeWindow : Window, IRenderable
     private void ConfigurePlotMenu()
     {
         var menu = new ContextMenu();
-        var autoX = new MenuItem { Header = "自动X轴" };
-        autoX.Click += AutoXAxis_Click;
         var autoY = new MenuItem { Header = "自动Y轴" };
         autoY.Click += AutoYAxis_Click;
-        menu.Items.Add(autoX);
         menu.Items.Add(autoY);
         WavePlot.ContextMenu = menu;
+        var reverseMenu = new ContextMenu();
+        var reverseAutoY = new MenuItem { Header = "自动Y轴" };
+        reverseAutoY.Click += AutoYAxis_Click;
+        reverseMenu.Items.Add(reverseAutoY);
+        ReverseWavePlot.ContextMenu = reverseMenu;
+        ReverseWavePlot.PointerReleased += ReverseWavePlot_PointerReleased;
     }
 
     public async Task Render(AcquisitionBlock block)
     {
-        if (_closing || block.ChannelProperties.Count == 0)
+        using var diagnosticTiming = AcquisitionDiagnostics.Measure("ui.waveform.update", "direction=" + block.Direction);
+        if (_closing || block.ChannelProperties.Count == 0 || block.Points.Length < block.ChannelProperties.Count)
             return;
 
         await _renderLock.WaitAsync();
@@ -136,9 +189,10 @@ public partial class ScopeWindow : Window, IRenderable
                 if (_closing)
                     return;
 
-                WavePlot.Plot.Clear();
+                var plot = block.Direction == MotorDirection.Reverse ? ReverseWavePlot : WavePlot;
+                plot.Plot.Clear();
 
-                var legend = WavePlot.Plot.Legend;
+                var legend = plot.Plot.Legend;
                 var manualLegendItems = new List<LegendItem>();
                 legend.BackgroundFillStyle.Color = Colors.Transparent;
                 legend.ShadowOffset = PixelOffset.Zero;
@@ -151,20 +205,17 @@ public partial class ScopeWindow : Window, IRenderable
                 foreach (var (legendItem, signal) in signalList)
                 {
                     manualLegendItems.Add(legendItem);
-                    WavePlot.Plot.PlottableList.Add(signal);
+                    plot.Plot.PlottableList.Add(signal);
                 }
 
-                if (_autoX && _autoY)
-                    WavePlot.Plot.Axes.AutoScale();
-                else if (_autoX)
-                    WavePlot.Plot.Axes.AutoScaleX();
-                else if (_autoY)
-                    WavePlot.Plot.Axes.AutoScaleY();
+                if (_autoY)
+                    plot.Plot.Axes.AutoScaleY();
+                else if (TryReadYAxisValues(out double yMin, out double yMax) && yMax > yMin)
+                    plot.Plot.Axes.SetLimits(0, FixedWaveformDurationSeconds, yMin, yMax);
 
-                if (!_autoX || !_autoY)
-                    ApplyAxisTextBoxes();
+                plot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
 
-                WavePlot.Refresh();
+                plot.Refresh();
                 UpdateAxisTextBoxes();
             });
         }
@@ -172,6 +223,33 @@ public partial class ScopeWindow : Window, IRenderable
         {
             _renderLock.Release();
         }
+    }
+
+    public async Task ClearWaveformsAsync()
+    {
+        using var diagnosticTiming = AcquisitionDiagnostics.Measure("ui.waveform.clear");
+        await _renderLock.WaitAsync();
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                foreach (var plot in new[] { WavePlot, ReverseWavePlot })
+                {
+                    plot.Plot.Clear();
+                    plot.Plot.Legend.IsVisible = false;
+                    plot.Plot.Legend.ManualItems = new List<LegendItem>();
+                    plot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
+                    plot.Refresh();
+                }
+            });
+        }
+        finally { _renderLock.Release(); }
+    }
+
+    private void ReverseWavePlot_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        ReverseWavePlot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
+        ReverseWavePlot.Refresh();
     }
 
     private static double[] CreateDisplayData(Memory<double> source, int step, double sensitivity, bool valuesAreScaled)
@@ -202,6 +280,8 @@ public partial class ScopeWindow : Window, IRenderable
 
     private void WavePlot_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        WavePlot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
+        WavePlot.Refresh();
         UpdateAxisTextBoxes();
     }
 
@@ -210,29 +290,93 @@ public partial class ScopeWindow : Window, IRenderable
         var point = e.GetPosition(WavePlot);
         const double edgeSize = 82;
 
-        if (point.Y >= WavePlot.Bounds.Height - edgeSize)
-        {
-            FocusAxisTextBox(point.X < WavePlot.Bounds.Width / 2 ? XAxisMinText : XAxisMaxText);
-            return;
-        }
-
         if (point.X <= edgeSize)
             FocusAxisTextBox(point.Y > WavePlot.Bounds.Height / 2 ? YAxisMinText : YAxisMaxText);
     }
 
-    private void Top8FeatureImage_DoubleTapped(object? sender, TappedEventArgs e)
+
+    private void DetrForwardImage_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        OpenImage(_viewModel.Top8FeatureImagePath);
+        OpenImage(_viewModel.DetrForwardImagePath);
     }
 
-    private void RtdetrForwardImage_DoubleTapped(object? sender, TappedEventArgs e)
+    private void DetrReverseImage_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        OpenImage(_viewModel.RtdetrForwardImagePath);
+        OpenImage(_viewModel.DetrReverseImagePath);
     }
 
-    private void RtdetrReverseImage_DoubleTapped(object? sender, TappedEventArgs e)
+
+
+    private async void SelectReplayTdms_Click(object? sender, RoutedEventArgs e)
     {
-        OpenImage(_viewModel.RtdetrReverseImagePath);
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择TDMS文件",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("TDMS文件") { Patterns = new[] { "*.tdms", "*.TDMS" } },
+                    FilePickerFileTypes.All
+                }
+            });
+
+            string path = files.Count > 0 ? files[0].TryGetLocalPath() ?? string.Empty : string.Empty;
+            if (!string.IsNullOrWhiteSpace(path))
+                _viewModel.ReplaySelectedFilePath = path;
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReplayStatusText = "选择文件失败：" + ex.Message;
+        }
+    }
+
+    private async void SelectHistoricalModel_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择历史推理使用的模型",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("六段模型或推理程序") { Patterns = new[] { "*.joblib", "*.exe", "*.py" } },
+                    FilePickerFileTypes.All
+                }
+            });
+
+            string path = files.Count > 0 ? files[0].TryGetLocalPath() ?? string.Empty : string.Empty;
+            if (!string.IsNullOrWhiteSpace(path))
+                _viewModel.HistoricalInferenceModelPath = path;
+        }
+        catch (Exception ex)
+        {
+            _viewModel.HistoricalInferenceStatusText = "选择模型失败";
+            _viewModel.HistoricalInferenceDetailText = ex.Message;
+        }
+    }
+
+    private async void SelectHistoricalDataFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "选择历史TDMS数据目录",
+                AllowMultiple = false
+            });
+
+            string path = folders.Count > 0 ? folders[0].TryGetLocalPath() ?? string.Empty : string.Empty;
+            if (!string.IsNullOrWhiteSpace(path))
+                _viewModel.HistoricalInferenceDataFolder = path;
+        }
+        catch (Exception ex)
+        {
+            _viewModel.HistoricalInferenceStatusText = "选择数据目录失败";
+            _viewModel.HistoricalInferenceDetailText = ex.Message;
+        }
     }
 
     private static void OpenImage(string imagePath)
@@ -259,43 +403,39 @@ public partial class ScopeWindow : Window, IRenderable
         textBox.SelectAll();
     }
 
-    private void AutoXAxis_Click(object? sender, RoutedEventArgs e)
-    {
-        _autoX = true;
-        WavePlot.Plot.Axes.AutoScaleX();
-        WavePlot.Refresh();
-        UpdateAxisTextBoxes();
-    }
-
     private void AutoYAxis_Click(object? sender, RoutedEventArgs e)
     {
         _autoY = true;
-        WavePlot.Plot.Axes.AutoScaleY();
-        WavePlot.Refresh();
+        foreach (var plot in new[] { WavePlot, ReverseWavePlot })
+        {
+            plot.Plot.Axes.AutoScaleY();
+            plot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
+            plot.Refresh();
+        }
         UpdateAxisTextBoxes();
     }
 
     private void ApplyAxisTextBoxes()
     {
-        if (_closing || !TryReadAxisValues(out double xMin, out double xMax, out double yMin, out double yMax))
+        if (_closing || !TryReadYAxisValues(out double yMin, out double yMax))
             return;
 
-        if (xMax <= xMin || yMax <= yMin)
+        if (yMax <= yMin)
             return;
 
-        _autoX = false;
         _autoY = false;
-        WavePlot.Plot.Axes.SetLimits(xMin, xMax, yMin, yMax);
-        WavePlot.Refresh();
+        foreach (var plot in new[] { WavePlot, ReverseWavePlot })
+        {
+            plot.Plot.Axes.SetLimits(0, FixedWaveformDurationSeconds, yMin, yMax);
+            plot.Refresh();
+        }
     }
 
-    private bool TryReadAxisValues(out double xMin, out double xMax, out double yMin, out double yMax)
+    private bool TryReadYAxisValues(out double yMin, out double yMax)
     {
-        bool ok1 = double.TryParse(XAxisMinText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out xMin);
-        bool ok2 = double.TryParse(XAxisMaxText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out xMax);
-        bool ok3 = double.TryParse(YAxisMinText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out yMin);
-        bool ok4 = double.TryParse(YAxisMaxText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out yMax);
-        return ok1 && ok2 && ok3 && ok4;
+        bool ok1 = double.TryParse(YAxisMinText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out yMin);
+        bool ok2 = double.TryParse(YAxisMaxText.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out yMax);
+        return ok1 && ok2;
     }
 
     private void UpdateAxisTextBoxes()
@@ -303,11 +443,25 @@ public partial class ScopeWindow : Window, IRenderable
         if (_closing)
             return;
 
+        WavePlot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
         var limits = WavePlot.Plot.Axes.GetLimits();
-        XAxisMinText.Text = limits.Left.ToString("0.###", CultureInfo.InvariantCulture);
-        XAxisMaxText.Text = limits.Right.ToString("0.###", CultureInfo.InvariantCulture);
+        XAxisMinText.Text = "0";
+        XAxisMaxText.Text = FixedWaveformDurationSeconds.ToString("0", CultureInfo.InvariantCulture);
         YAxisMinText.Text = limits.Bottom.ToString("0.###", CultureInfo.InvariantCulture);
         YAxisMaxText.Text = limits.Top.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    private void Logs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_closing || _viewModel.Logs.Count == 0)
+                return;
+
+            string latest = _viewModel.Logs[_viewModel.Logs.Count - 1];
+            DebugLogList.ScrollIntoView(latest);
+            TrainingLogList.ScrollIntoView(latest);
+        }, DispatcherPriority.Background);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -315,11 +469,16 @@ public partial class ScopeWindow : Window, IRenderable
         BeginProcessExitFallback();
         _closing = true;
         Opened -= ScopeWindow_Opened;
+        KeyDown -= ScopeWindow_KeyDown;
+        KeyUp -= ScopeWindow_KeyUp;
+        _viewModel.Logs.CollectionChanged -= Logs_CollectionChanged;
         WavePlot.PointerReleased -= WavePlot_PointerReleased;
         WavePlot.DoubleTapped -= WavePlot_DoubleTapped;
+        ReverseWavePlot.PointerReleased -= ReverseWavePlot_PointerReleased;
         _windowCts.Cancel();
         _viewModel.Dispose();
         WavePlot.Reset();
+        ReverseWavePlot.Reset();
         _windowCts.Dispose();
         _renderLock.Dispose();
 

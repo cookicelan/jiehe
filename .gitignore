@@ -371,6 +371,7 @@ bin/
 obj/
 *.exe
 *.dll
+!BRCDAQdemo.Avalonia/MotionSdk/*.dll
 *.pdb
 *.cache
 *.log
@@ -431,3 +432,24 @@ __pycache__/
 # 6. 忽略 Csv 和 Png
 *.csv
 *.png
+
+# Local build, deployment and diagnostic artifacts (source lives in tools/).
+/build/
+/outputs/
+/.codex_artifacts/
+/.codex_tmp/
+.venv/
+*.pth
+*.pt
+*.onnx
+*.onnx.data
+*.joblib
+*.pyd
+*.npy
+*.npz
+*.wav
+*.xlsx
+settings.xml
+.env
+.env.*
+!.env.example

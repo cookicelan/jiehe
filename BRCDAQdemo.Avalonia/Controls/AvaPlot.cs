@@ -6,6 +6,8 @@ using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Threading;
+using BRCDAQdemo.Core;
+using System.Diagnostics;
 using ScottPlot;
 using ScottPlot.Interactivity;
 using SkiaSharp;
@@ -53,6 +55,7 @@ public class AvaPlot : Control, IPlotControl
 
         public void Render(ImmediateDrawingContext context)
         {
+            long diagnosticStart = Stopwatch.GetTimestamp();
             var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
             if (leaseFeature is null)
                 return;
@@ -63,6 +66,7 @@ public class AvaPlot : Control, IPlotControl
 
             PixelRect rect = new(0, (float)Bounds.Width * _scale, (float)Bounds.Height * _scale, 0);
             _multiplot.Render(lease.SkCanvas, rect);
+            AcquisitionDiagnostics.Completed("ui.plot.draw.slow", diagnosticStart, 50);
         }
     }
 

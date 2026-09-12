@@ -13,10 +13,11 @@ namespace BRCDAQdemo.Core
         private const uint TocMetaData = 1u << 1;
         private const uint TocNewObjList = 1u << 2;
         private const uint TocRawData = 1u << 3;
-        private const uint TocLittleEndian = 1u << 6;
         private const uint TdmsVersion = 4713;
         private const uint RawDataIndexDouble = 0x00000014;
+        private const uint Int32DataType = 3;
         private const uint DoubleDataType = 10;
+        private const uint StringDataType = 0x20;
 
         public Task WriteAsync(string filePath, MotorDirection direction, string motorName, double sampleRate, IReadOnlyList<ScopeWindowViewModel.ChannelProperty> channels, IReadOnlyList<double[]> channelData, CancellationToken cancellationToken)
         {
@@ -34,7 +35,7 @@ namespace BRCDAQdemo.Core
                     rawDataLength += channelData[i].LongLength * sizeof(double);
 
                 writer.Write(Encoding.ASCII.GetBytes("TDSm"));
-                writer.Write(TocMetaData | TocNewObjList | TocRawData | TocLittleEndian);
+                writer.Write(TocMetaData | TocNewObjList | TocRawData);
                 writer.Write(TdmsVersion);
                 writer.Write((ulong)(metadata.LongLength + rawDataLength));
                 writer.Write((ulong)metadata.LongLength);
@@ -80,6 +81,9 @@ namespace BRCDAQdemo.Core
                         { "unit_string", "g" },
                         { "wf_start_offset", 0.0 },
                         { "wf_increment", sampleRate <= 0 ? 0.0 : 1.0 / sampleRate },
+                        { "wf_samples", channelData[i].Length },
+                        { "NI_dBReference", 1.0 },
+                        { "device_ch_name", "ch" + channel.Id },
                         { "sensitivity_mv_per_unit", channel.SensitivityMvPerUnit },
                         { "sample_count", channelData[i].Length }
                     }, channelData[i].LongLength);
@@ -124,12 +128,12 @@ namespace BRCDAQdemo.Core
 
             if (value is int i)
             {
-                writer.Write(3u);
+                writer.Write(Int32DataType);
                 writer.Write(i);
                 return;
             }
 
-            writer.Write(0x20u);
+            writer.Write(StringDataType);
             WriteString(writer, Convert.ToString(value) ?? string.Empty);
         }
 
