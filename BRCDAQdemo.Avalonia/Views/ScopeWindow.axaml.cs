@@ -24,7 +24,6 @@ namespace BRCDAQdemo.Avalonia.Views;
 public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
 {
     private static readonly ScottPlot.Palettes.Category10 Palette = new();
-    private const int MaxDisplayPointsPerChannel = 20000;
     private const double FixedWaveformDurationSeconds = 3;
     private readonly SemaphoreSlim _renderLock = new(1, 1);
     private readonly ScopeWindowViewModel _viewModel;
@@ -154,7 +153,7 @@ public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
             if (_closing)
                 return;
 
-            var signalList = new List<(LegendItem LegendItem, Signal Signal)>();
+            var signalList = new List<(LegendItem LegendItem, Scatter Signal)>();
             int channelCount = block.ChannelProperties.Count;
             int pointCountPerChannel = block.Points.Length / channelCount;
 
@@ -165,11 +164,8 @@ public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
                     continue;
 
                 double sensitivity = channel.SensitivityMvPerUnit <= 0 ? 1 : channel.SensitivityMvPerUnit;
-                int step = Math.Max(1, pointCountPerChannel / MaxDisplayPointsPerChannel);
-                double[] data = CreateDisplayData(block.Points.Slice(i * pointCountPerChannel, pointCountPerChannel), step, sensitivity, block.ValuesAreScaled);
-
-                var adapter = new MemoryReadOnlyListAdapter<double>(data);
-                var signal = new Signal(new SignalSourceDouble(adapter, step / block.SampleRate));
+                var data = WaveformDisplayData.Create(block.Points.Span.Slice(i * pointCountPerChannel, pointCountPerChannel), block.SampleRate, sensitivity, block.ValuesAreScaled);
+                var signal = new Scatter(new ScatterSourceDoubleArray(data.Times, data.Values));
                 signal.LineStyle.Color = Palette.GetColor(i);
                 signal.MarkerStyle.IsVisible = false;
 
@@ -177,7 +173,7 @@ public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
                 legendItem.LineStyle.Color = signal.LineStyle.Color;
                 legendItem.LineStyle.Width = 2;
                 legendItem.MarkerStyle.IsVisible = false;
-                legendItem.LabelText = "ch" + channel.Id + "  p-p: " + (data.Max() - data.Min()).ToString("0.###", CultureInfo.InvariantCulture) + "g  ave: " + data.Average().ToString("0.###", CultureInfo.InvariantCulture) + "g";
+                legendItem.LabelText = "ch" + channel.Id + "  p-p: " + data.PeakToPeak.ToString("0.###", CultureInfo.InvariantCulture) + "g  ave: " + data.Average.ToString("0.###", CultureInfo.InvariantCulture) + "g";
                 signalList.Add((legendItem, signal));
             }
 
@@ -250,18 +246,6 @@ public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
     {
         ReverseWavePlot.Plot.Axes.SetLimitsX(0, FixedWaveformDurationSeconds);
         ReverseWavePlot.Refresh();
-    }
-
-    private static double[] CreateDisplayData(Memory<double> source, int step, double sensitivity, bool valuesAreScaled)
-    {
-        int displayLength = (source.Length + step - 1) / step;
-        var data = new double[displayLength];
-        var span = source.Span;
-
-        for (int i = 0, j = 0; i < span.Length; i += step, j++)
-            data[j] = valuesAreScaled ? span[i] : span[i] / sensitivity;
-
-        return data;
     }
 
     private void AxisTextBox_LostFocus(object? sender, RoutedEventArgs e)

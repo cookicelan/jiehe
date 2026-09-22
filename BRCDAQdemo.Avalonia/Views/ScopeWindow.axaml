@@ -51,6 +51,7 @@
         <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
           <Border Padding="12,4" Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8">
             <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="RealTimeWaveformCheckBox" Content="实时波形（1秒/帧）" IsChecked="{Binding RealTimeWaveformEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" ToolTip.Tip="关闭后只在每个方向采集结束时显示波形；数据保存、模型检测和听音照常。" />
               <CheckBox Content="采集时实时听音（ch1）" IsChecked="{Binding LiveListeningEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" />
               <TextBlock Text="耳机音量" VerticalAlignment="Center" />
               <Slider Minimum="0" Maximum="100" Value="{Binding LiveListeningVolume}" Width="150" Margin="8,0" />

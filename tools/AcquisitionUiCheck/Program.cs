@@ -7,6 +7,7 @@ using BRCDAQdemo.Avalonia;
 using BRCDAQdemo.Avalonia.Controls;
 using BRCDAQdemo.Avalonia.Views;
 using BRCDAQdemo.Core.ViewModels;
+using BRCDAQdemo.Core;
 using ScottPlot.Plottables;
 
 if (!args.Contains("--offline")) throw new Exception("UI verification must use --offline.");
@@ -16,7 +17,7 @@ AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont()
 
 static async void Run()
 {
-    string output = Path.Combine(Environment.CurrentDirectory, "build", "ui_v54");
+    string output = Path.Combine(Environment.CurrentDirectory, "build", "waveform_v65", "ui");
     Directory.CreateDirectory(output);
     var report = new List<string>();
     void Check(bool value, string message)
@@ -39,9 +40,13 @@ static async void Run()
         vm.DetrResultText = "NG";
         vm.DetrForwardText = "NG";
         vm.DetrReverseText = "OK";
-        string images = Path.Combine(Environment.CurrentDirectory, "build", "detr_parity_v53b", "cuda_0", "DETR_R101");
-        vm.DetrForwardImagePath = Directory.GetFiles(images, "detection.png", SearchOption.AllDirectories).First(p => Path.GetFileName(Path.GetDirectoryName(p))!.StartsWith("NG_"));
-        vm.DetrReverseImagePath = Directory.GetFiles(images, "detection.png", SearchOption.AllDirectories).First(p => Path.GetFileName(Path.GetDirectoryName(p))!.StartsWith("OK_"));
+        var previewSwitch = window.FindControl<CheckBox>("RealTimeWaveformCheckBox")!;
+        Check(previewSwitch.IsChecked == true, "low-load real-time preview defaults on");
+        previewSwitch.IsChecked = false;
+        Check(!vm.RealTimeWaveformEnabled, "preview switch updates view model");
+        vm.Started = true;
+        Check(!previewSwitch.IsEnabled, "preview mode is fixed during capture");
+        vm.Started = false;
         var channels = new List<ScopeWindowViewModel.ChannelProperty>
         {
             new() { Id = 1, ShowSignal = true, IsEnabled = true, SensitivityMvPerUnit = 100 }
@@ -51,8 +56,9 @@ static async void Run()
             double[] data = Enumerable.Range(0, count).Select(i => amplitude * Math.Sin(i * 0.04) * (0.6 + 0.4 * Math.Sin(i * 0.0001))).ToArray();
             await window.Render(new AcquisitionBlock(channels, data, 51200, true, direction));
             var plot = direction == MotorDirection.Forward ? forward : reverse;
-            var signal = (Signal)plot.Plot.PlottableList.Single();
-            Check(signal.GetAxisLimits().Right <= count / 51200d + 0.002, "progressive trace does not fill unacquired time");
+            var signal = (Scatter)plot.Plot.PlottableList.Single();
+            Check(signal.Data.GetScatterPoints().Count() <= WaveformDisplayData.MaxPoints, "rendered points stay within display budget");
+            Check(Math.Abs(signal.GetAxisLimits().Right - (count - 1) / 51200d) < 1e-9, "progressive trace preserves the exact acquired time span");
         }
         async Task Snapshot(string name, int width, int height)
         {
@@ -69,6 +75,8 @@ static async void Run()
         await window.ClearWaveformsAsync();
         Check(forward.Plot.PlottableList.Count == 0 && reverse.Plot.PlottableList.Count == 0, "both plots clear before new capture");
         for (int n = 25600; n <= 153600; n += 25600) await Frame(MotorDirection.Forward, n, 0.2);
+        Check(!vm.RealTimeWaveformEnabled && forward.Plot.PlottableList.Count == 1, "final waveform can render with live preview disabled");
+        previewSwitch.IsChecked = true;
         var retained = forward.Plot.PlottableList.Single();
         await Frame(MotorDirection.Reverse, 51200, 0.1);
         await Snapshot("reverse_progress", 1600, 900);

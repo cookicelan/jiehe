@@ -200,7 +200,7 @@ namespace BRCDAQdemo.Core.ViewModels
         }
 
         public string Title => (Device == null ? "电机采集程序" : "电机采集程序 - " + Device.ModuleInfo.ProductName)
-            + " [实时听音]"
+            + " [V65 低负载波形·实时听音]"
             + (!ImpactDetectionPolicy.Enabled ? " [突变异音已停用·对照版]" : "")
             + (AcquisitionDiagnostics.Enabled ? " [采集诊断已启用]" : "");
         public bool IsConnected => Device != null;
@@ -487,6 +487,10 @@ namespace BRCDAQdemo.Core.ViewModels
 
         [ObservableProperty]
         private bool liveListeningEnabled = true;
+
+        // Session-only A/B switch. File writing, inference and audio always use full samples.
+        [ObservableProperty]
+        private bool realTimeWaveformEnabled = true;
 
         [ObservableProperty]
         private double liveListeningVolume = 30;
@@ -2565,6 +2569,7 @@ namespace BRCDAQdemo.Core.ViewModels
             ReverseLampOn = direction == MotorDirection.Reverse;
             StatusMessage = directionText + "采集中";
             AddLog(directionText + "采集开始。");
+            AddLog("波形显示：" + (RealTimeWaveformEnabled ? "实时，1秒/帧" : "仅采集后显示") + "，每通道最多2048点峰值包络。");
 
             var activeChannels = ChannelProperties.Where(c => c.IsEnabled).ToList();
             var channelBuffers = activeChannels.Select(_ => new List<double>()).ToList();
@@ -2572,7 +2577,8 @@ namespace BRCDAQdemo.Core.ViewModels
             int targetPointCountPerChannel = Math.Max(1, (int)Math.Round(SelectedSampleRate * Math.Max(1, AcquisitionSeconds)));
             int readPointCountPerChannel = Math.Max(1, PointCount);
             var renderTimer = Stopwatch.StartNew();
-            TimeSpan renderInterval = TimeSpan.FromMilliseconds(500);
+            TimeSpan renderInterval = TimeSpan.FromSeconds(1);
+            var fixtureCheckTimer = Stopwatch.StartNew();
 
             LiveAudioMonitor liveAudio = null;
             CancellationTokenRegistration audioCancellation = default;
@@ -2628,9 +2634,15 @@ namespace BRCDAQdemo.Core.ViewModels
                             if (liveAudio.Error != null) LiveListeningStatus = "听音中断：" + liveAudio.Error;
                         }
 
-                        if (renderTimer.Elapsed >= renderInterval)
+                        // Safety checks keep their original cadence even when previews are disabled.
+                        if (fixtureCheckTimer.Elapsed >= TimeSpan.FromMilliseconds(500))
                         {
                             await EnsureFixtureAtWorkAsync(cancellationToken);
+                            fixtureCheckTimer.Restart();
+                        }
+
+                        if (RealTimeWaveformEnabled && renderTimer.Elapsed >= renderInterval)
+                        {
                             using (AcquisitionDiagnostics.Measure("capture.preview", "stage=" + direction))
                             {
                                 var previewArrays = channelBuffers.Select(b => b.ToArray()).ToList();
