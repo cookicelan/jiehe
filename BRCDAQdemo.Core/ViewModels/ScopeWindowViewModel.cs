@@ -129,10 +129,6 @@ namespace BRCDAQdemo.Core.ViewModels
         private const double PreModelAcRmsMinimumG = 0.002;
         private const double PreModelAcP95MinimumG = 0.006;
         private const double PreModelAcPeakMinimumG = 0.02;
-        private const double SensorStabilityWindowSeconds = 0.2;
-        private const double SensorStabilityRequiredSeconds = 1.0;
-        private const double SensorStabilityDcLimitG = 0.3;
-        private const double SensorStabilityDriftLimitG = 0.1;
         private const int SensorStabilityTimeoutSeconds = 12;
         private const int NormalizedSpectrogramDurationSeconds = 3;
 
@@ -200,7 +196,7 @@ namespace BRCDAQdemo.Core.ViewModels
         }
 
         public string Title => (Device == null ? "电机采集程序" : "电机采集程序 - " + Device.ModuleInfo.ProductName)
-            + " [V65 低负载波形·实时听音]"
+            + " [V69 稳定算法对照版·实时听音]"
             + (!ImpactDetectionPolicy.Enabled ? " [突变异音已停用·对照版]" : "")
             + (AcquisitionDiagnostics.Enabled ? " [采集诊断已启用]" : "");
         public bool IsConnected => Device != null;
@@ -2475,19 +2471,15 @@ namespace BRCDAQdemo.Core.ViewModels
                 throw new InvalidOperationException("传感器稳定检测需要启用通道1。");
 
             int allChannelCount = Device.ModuleInfo.ChannelCount;
-            int pointCountPerWindow = Math.Max(1, (int)Math.Round(SelectedSampleRate * SensorStabilityWindowSeconds));
-            int requiredWindowCount = Math.Max(1, (int)Math.Ceiling(SensorStabilityRequiredSeconds / SensorStabilityWindowSeconds));
-            var detector = new SensorStabilityDetector(requiredWindowCount, SensorStabilityDcLimitG, SensorStabilityDriftLimitG);
+            int pointsPerSubWindow = Math.Max(1, (int)Math.Round(SelectedSampleRate * SensorStabilityDetector.WindowSeconds));
+            int pointCountPerWindow = checked(pointsPerSubWindow * SensorStabilityDetector.WindowCount);
+            var detector = new SensorStabilityDetector();
             var channelBuffers = activeChannels.Select(_ => new List<double>(pointCountPerWindow)).ToList();
             var timeout = Stopwatch.StartNew();
             var fixtureCheckTimer = Stopwatch.StartNew();
 
             StatusMessage = "正在判断传感器是否稳定";
-            AddLog("开始传感器稳定检测：通道1按 "
-                + (SensorStabilityWindowSeconds * 1000).ToString("0", CultureInfo.InvariantCulture)
-                + " ms 分窗，连续最近 " + SensorStabilityRequiredSeconds.ToString("0.0", CultureInfo.InvariantCulture)
-                + " 秒满足 |均值|≤" + SensorStabilityDcLimitG.ToString("0.00", CultureInfo.InvariantCulture)
-                + " g 且漂移≤" + SensorStabilityDriftLimitG.ToString("0.00", CultureInfo.InvariantCulture) + " g。");
+            AddLog("开始传感器稳定检测：" + SensorStabilityDetector.Description + "。");
 
             using (AcquisitionDiagnostics.Measure("sdk.start", "stage=stability"))
                 Device.Start();
@@ -2515,27 +2507,15 @@ namespace BRCDAQdemo.Core.ViewModels
                         AppendEnabledChannels(buffer, allChannelCount, activeChannels, channelBuffers);
 
                         List<double> channelOne = channelBuffers[channelOneBufferIndex];
-                        double sum = 0;
-                        int validCount = 0;
-                        foreach (double value in channelOne)
-                        {
-                            if (double.IsNaN(value) || double.IsInfinity(value))
-                                continue;
-
-                            sum += value;
-                            validCount++;
-                        }
-
-                        double mean = validCount == 0 ? double.NaN : sum / validCount;
-                        bool stable = detector.AddWindowMean(mean);
-                        StatusMessage = "传感器稳定检测中：ch1均值 "
-                            + FormatSignedMetric(mean) + " g，近1秒漂移 "
-                            + detector.CurrentDrift.ToString("0.000", CultureInfo.InvariantCulture) + " g";
+                        bool stable = detector.Evaluate(channelOne.ToArray(), pointsPerSubWindow, SelectedSampleRate);
+                        string metrics = "ch1中位数 " + FormatSignedMetric(detector.LatestMedian)
+                            + " g，最大相邻斜率 " + FormatSignedMetric(detector.MaxSlope)
+                            + " g/s，最大窗RMS " + FormatSignedMetric(detector.MaxRms) + " g";
+                        StatusMessage = "传感器稳定检测中：" + metrics;
 
                         if (stable)
                         {
-                            AddLog("传感器已稳定：ch1最新均值 " + FormatSignedMetric(detector.LatestMean)
-                                + " g，近1秒漂移 " + detector.CurrentDrift.ToString("0.000", CultureInfo.InvariantCulture) + " g。");
+                            AddLog("传感器已稳定：" + metrics + "。");
                             return;
                         }
                     }
