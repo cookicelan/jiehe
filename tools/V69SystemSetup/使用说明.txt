@@ -1,0 +1,26 @@
+﻿V69 系统 Python 安装脚本
+
+将整个安装包解压到任意目录（桌面、U盘均可），关闭 V69，双击“安装V69系统依赖.bat”，保持联网。
+检测到已安装的 Python 3.10 x64 就直接使用；没有时下载安装官方 Python 3.10.11 x64。其他版本、32位 Python、商店占位命令、虚拟环境和旧 V69 专用环境不会当作已安装成功。
+所需依赖直接安装到所选 Python 的库目录，不创建 venv，不下载 NuGet 运行包。
+缺少微软 VC++ 运行库、Python 安装目录需要管理员权限，或系统 PATH 内其他 Python 会遮挡所选版本时，系统可能要求管理员确认。
+安装完成后重启电脑，再直接双击原来的 MotorInspection.exe。无需启动 bat，也不要求本安装包和主程序放在同一目录。安装包中的两个 bat 只用于安装/检查；它们要与本安装包的 ps1、py、requirements 文件放在一起。
+脚本配置当前用户的 PATH 和 BRC_DETR_PYTHON，使 V69 的两种模型调用都使用相同的系统 Python。系统 PATH 若存在另一个 python.exe，会请求管理员权限把所选 Python 排在前面；原 PATH 记录在日志目录的 path_backup_日期时间.json。
+依赖版本沿用此前验证的 V69 清单，已有不符合版本要求的库会调整为该版本；安装失败不会报告成功。
+自动检测 NVIDIA 驱动，按当前兼容策略选择 CUDA 12.8 或 CPU 组件；GPU 运算校验失败会改装 CPU 组件。不会自动安装/更新显卡驱动。CPU/GPU的实测节拍需在客户电脑确认。
+
+默认安装与检查独立于软件目录，只验证 Python、依赖导入和实际计算算子。
+如需同时检查客户实际模型，在 PowerShell 中指定软件目录（无需复制安装包到该目录）：
+.\Install-V69System.ps1 -AppDirectory 'D:\电机软件\V69'
+只检查、不安装：
+.\Install-V69System.ps1 -CheckOnly -AppDirectory 'D:\电机软件\V69'
+系统安装了多份 Python 时，可同时增加 -PythonExe 'C:\Python310\python.exe'。
+
+日志与下载缓存：%LOCALAPPDATA%\JieheMotor\V69SystemInstall；其中仅保存日志和安装文件，不是专用 Python 环境。
+Python 系统安装失败会保留 python_setup_日期时间.log；1603 是通用失败码，须结合详细日志定位，不会偷偷改用独立运行包。
+适用 Windows 10/11 x64，入口使用系统自带 Windows PowerShell 5.1。客户电脑实际安装、显卡推理和真实硬件采集以现场验证为准。
+官方安装选项：https://docs.python.org/3.10/using/windows.html#installing-without-ui
+
+本机验证（2026-10-08）：Windows PowerShell 5.1 脚本检查 43 项、Python 服务异常处理 7 项均通过；已安装系统 Python 3.10 的实际依赖/算子/两个模型/训练入口检查 5 项通过；原 V69 exe 直接启动（未设置进程专用 PATH、未使用启动 bat）、离线界面、异常指数模型加载、突变异音模型加载共 4 项通过。已执行 59 项，通过 59，失败 0，跳过 0，最终执行错误 0。
+其中 Python 缺失/安装失败、GPU降级和持久化 PATH 分支使用隔离模拟测试，未在开发电脑重新安装 Python、调整库版本或写入持久化环境变量。
+未执行 5 项：空电脑实际安装 Python/VC++、真实管理员授权与持久化 PATH 写入、客户电脑完整安装并重启后启动、真实设备采集和节拍、exe退出清理。界面操作被用户按 Esc 停止，因此没有继续关闭测试窗口。此结果不代表客户现场验收完成。
