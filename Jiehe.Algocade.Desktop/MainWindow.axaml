@@ -1,0 +1,155 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Jiehe.Algocade.Desktop.Views" x:Class="Jiehe.Algocade.Desktop.MainWindow"
+        Title="捷和电机 · 双工位异音检测" Width="1680" Height="1000" MinWidth="1280" MinHeight="800" Background="#DDE3EA">
+  <Window.Styles><Style Selector="Button.logTool"><Setter Property="Background" Value="#EAF0F5" /><Setter Property="Foreground" Value="#17283E" /></Style></Window.Styles>
+  <Grid RowDefinitions="52,40,58,Auto,*">
+    <Border Background="#263341" Padding="18,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="捷和电机 · 双工位异音检测" Foreground="White" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Content="实时检测" Command="{Binding HomeCommand}" Foreground="White" Background="#3A536C" />
+          <Button Content="运动与IO" Command="{Binding MotionPageCommand}" Foreground="White" Background="#3A536C" />
+          <Button Content="参数设置" Command="{Binding SettingsCommand}" Foreground="White" Background="#3A536C" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Background="#EEF1F5" BorderBrush="#BEC8D4" BorderThickness="0,0,0,1" Padding="18,0">
+      <Grid ColumnDefinitions="200,*,*,250">
+        <TextBlock Text="{Binding MotionStatus}" ToolTip.Tip="{Binding MotionStatus}" TextTrimming="CharacterEllipsis" Foreground="#9A6510" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Connection, StringFormat=Algocade：{0}}" VerticalAlignment="Center" FontWeight="Bold" />
+        <TextBlock Grid.Column="2" Text="{Binding CardStatus, StringFormat=采集卡：{0}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="3" Text="{Binding AudioStatus}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="2" Background="#F2F8F5" BorderBrush="#AABDB4" BorderThickness="1" Margin="10,6" Padding="14,0">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,170">
+        <TextBlock Text="{Binding Listening}" Foreground="#0B8053" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" />
+        <CheckBox Grid.Column="1" Name="ListeningCheckBox" Content="采集时听音" IsChecked="{Binding ListeningEnabled}" IsEnabled="{Binding CanListen}" Margin="0,0,22,0" />
+        <TextBlock Grid.Column="2" Text="{Binding ListeningGain, StringFormat=增益 ×{0:0}}" VerticalAlignment="Center" Margin="0,0,16,0" />
+        <TextBlock Grid.Column="3" Text="{Binding Volume, StringFormat=音量 {0:0}%}" VerticalAlignment="Center" />
+        <Slider Grid.Column="4" Value="{Binding Volume}" Minimum="0" Maximum="100" Margin="12,0,0,0" />
+      </Grid>
+    </Border>
+    <StackPanel Grid.Row="3" Margin="10,0,10,6" Spacing="5">
+      <StackPanel Name="CollectionControls" Orientation="Horizontal" Spacing="8">
+        <Button Name="StartCollectionButton" Content="开始采集" Command="{Binding StartCollectionCommand}" Background="#26734D" Foreground="White" MinWidth="125" />
+        <Button Name="StopCollectionButton" Content="停止" Command="{Binding StopCommand}" MinWidth="90" />
+        <StackPanel Name="CaptureLabelSelectors" IsVisible="{Binding IsHome}" IsEnabled="{Binding CaptureSettingsEnabled}" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
+          <TextBlock Text="标签" VerticalAlignment="Center" />
+          <ComboBox Name="QualityLabelSelector" ItemsSource="{Binding QualityLabels}" SelectedItem="{Binding QualityLabel, Mode=TwoWay}" ToolTip.Tip="{Binding QualityLabel}" Width="100" />
+          <TextBlock Text="电机型号" VerticalAlignment="Center" />
+          <Grid ColumnDefinitions="*,26" Width="185">
+            <AutoCompleteBox Name="MotorModelSelector" Text="{Binding MotorModel, Mode=TwoWay}" ItemsSource="{Binding MotorModelOptions}" MinimumPrefixLength="0" FilterMode="None" IsTextCompletionEnabled="False" />
+            <Button Grid.Column="1" Name="MotorModelChoices" Tag="MotorModelSelector" Content="▾" Padding="4,0" Click="OpenLabelChoices" />
+          </Grid>
+          <TextBlock Text="系列" VerticalAlignment="Center" />
+          <Grid ColumnDefinitions="*,26" Width="110">
+            <AutoCompleteBox Name="MotorSeriesSelector" Text="{Binding MotorSeries, Mode=TwoWay}" ItemsSource="{Binding MotorSeriesOptions}" MinimumPrefixLength="0" FilterMode="None" IsTextCompletionEnabled="False" />
+            <Button Grid.Column="1" Name="MotorSeriesChoices" Tag="MotorSeriesSelector" Content="▾" Padding="4,0" Click="OpenLabelChoices" />
+          </Grid>
+          <TextBlock Text="产线" VerticalAlignment="Center" />
+          <Grid ColumnDefinitions="*,26" Width="110">
+            <AutoCompleteBox Name="ProductionLineSelector" Text="{Binding ProductionLine, Mode=TwoWay}" ItemsSource="{Binding ProductionLineOptions}" MinimumPrefixLength="0" FilterMode="None" IsTextCompletionEnabled="False" />
+            <Button Grid.Column="1" Name="ProductionLineChoices" Tag="ProductionLineSelector" Content="▾" Padding="4,0" Click="OpenLabelChoices" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Text="{Binding Status}" Foreground="#72531E" TextTrimming="CharacterEllipsis" FontSize="12" />
+    </StackPanel>
+    <Grid Grid.Row="4" Margin="10,0,10,8">
+      <Grid Name="RealtimePage" IsVisible="{Binding IsHome}" ColumnDefinitions="*,*">
+        <views:StationPanel Name="StationA" DataContext="{Binding A}" Margin="0,0,4,0" />
+        <views:StationPanel Name="StationB" Grid.Column="1" DataContext="{Binding B}" Margin="4,0,0,0" />
+      </Grid>
+      <Border Name="SettingsPage" IsVisible="{Binding SettingsVisible}" Background="#F6F8FA" Padding="20">
+        <Grid RowDefinitions="Auto,*" RowSpacing="12">
+          <TextBlock Text="参数设置" FontSize="25" FontWeight="Bold" />
+          <Grid Grid.Row="1" ColumnDefinitions="*,12,*">
+            <ScrollViewer Name="SettingsFormScroll" Grid.Column="0" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+              <StackPanel Spacing="10">
+                <Button Name="ReconnectDevicesButton" Content="重新连接设备" Command="{Binding ReconnectDevicesCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="SVM模型与归一化" FontSize="19" FontWeight="Bold" Margin="0,8,0,0" />
+                <StackPanel Spacing="8" IsEnabled="{Binding CaptureSettingsEnabled}">
+                  <TextBlock Text="模型文件（留空使用本次训练的随程序模型）" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Name="SvmModelPathInput" Text="{Binding SvmModelPath, Mode=TwoWay}" PlaceholderText=".joblib模型的完整路径" />
+                    <Button Grid.Column="1" Name="ChooseSvmModelButton" Content="选择模型" Click="ChooseSvmModel" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                    <TextBlock Text="A工位 · R正转" /><TextBlock Grid.Column="1" Text="A工位 · R反转" />
+                    <NumericUpDown Grid.Row="1" Name="AForwardDivisorInput" Value="{Binding AForwardDivisor}" Minimum="0" Increment="0.01" FormatString="0.############" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Name="AReverseDivisorInput" Value="{Binding AReverseDivisor}" Minimum="0" Increment="0.01" FormatString="0.############" />
+                    <TextBlock Grid.Row="2" Text="B工位 · R正转" /><TextBlock Grid.Row="2" Grid.Column="1" Text="B工位 · R反转" />
+                    <NumericUpDown Grid.Row="3" Name="BForwardDivisorInput" Value="{Binding BForwardDivisor}" Minimum="0" Increment="0.01" FormatString="0.############" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="1" Name="BReverseDivisorInput" Value="{Binding BReverseDivisor}" Minimum="0" Increment="0.01" FormatString="0.############" />
+                  </Grid>
+                  <TextBlock Text="各工位的正反转分别除以对应R值，再提取特征。R须大于0；默认1表示保持原幅值。请按当前型号填写并保存设置。" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock Text="采集标签管理" FontSize="19" FontWeight="Bold" Margin="0,8,0,0" />
+                <ItemsControl Name="LabelCatalogEditors" ItemsSource="{Binding LabelCatalogs}" IsEnabled="{Binding CaptureSettingsEnabled}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Border BorderBrush="#BEC8D4" BorderThickness="1" Padding="10" Margin="0,0,0,8">
+                      <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding Title}" FontWeight="Bold" />
+                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                        <TextBox Text="{Binding NewValue, Mode=TwoWay}" PlaceholderText="输入新增或改名内容" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Content="新增" Command="{Binding AddCommand}" />
+                          <Button Content="改名" Command="{Binding RenameCommand}" />
+                          <Button Content="删除" Command="{Binding DeleteCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="试验名称" /><TextBox Text="{Binding TestLabel}" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="听音增益 / 倍" />
+                <NumericUpDown Value="{Binding ListeningGain}" Minimum="1" Maximum="1000" Increment="10" />
+                <TextBlock Text="传感器判稳超时 / 秒" />
+                <NumericUpDown Value="{Binding StabilityTimeoutSeconds}" Minimum="0.3" Maximum="120" Increment="0.1" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="正转采集前等待 / 秒" />
+                <NumericUpDown Name="ForwardWaitInput" Value="{Binding ForwardWaitSeconds}" Minimum="0" Maximum="600" Increment="0.1" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="反转采集前等待 / 秒" />
+                <NumericUpDown Name="ReverseWaitInput" Value="{Binding ReverseWaitSeconds}" Minimum="0" Maximum="600" Increment="0.1" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="工位切换等待 / 秒" />
+                <NumericUpDown Name="StationSwitchWaitInput" Value="{Binding IntervalSeconds}" Minimum="0" Maximum="600" Increment="0.1" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="A→B循环轮数（0为持续循环，直到停止）" />
+                <NumericUpDown Value="{Binding AutoRounds}" Minimum="0" Maximum="10000" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <TextBlock Text="迟延统计阈值 / ms（断开后修改）" />
+                <NumericUpDown Value="{Binding LateThresholdMs}" Minimum="20" Maximum="2000" Increment="10" IsEnabled="{Binding ConfigurationEnabled}" />
+                <TextBlock Text="保存目录（断开后修改）" /><TextBox Text="{Binding StorageRoot}" IsEnabled="{Binding ConfigurationEnabled}" />
+                <Button Content="保存设置" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" />
+              </StackPanel>
+            </ScrollViewer>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeDirection="Columns" Background="#B0BECC" Width="4" />
+            <Border Grid.Column="2" Background="#283644" BorderBrush="#ABB7C4" BorderThickness="1">
+              <Grid RowDefinitions="40,*,26">
+                <Grid ColumnDefinitions="*,Auto,Auto"><TextBlock Text="运行日志" Foreground="White" FontSize="18" FontWeight="Bold" Margin="12,8" />
+                  <Button Classes="logTool" Grid.Column="1" Content="展开日志" Command="{Binding ExpandLogsCommand}" Padding="8,2" MinHeight="26" Margin="0,5,8,5" />
+                  <Button Classes="logTool" Grid.Column="2" Content="打开日志目录" Command="{Binding OpenLogsCommand}" Padding="8,2" MinHeight="26" Margin="0,5,8,5" />
+                </Grid>
+                <ScrollViewer Name="RuntimeLogScroll" Grid.Row="1" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Background="#344352" Padding="8,3">
+                  <ItemsControl ItemsSource="{Binding Logs}"><ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Text="{Binding}" Foreground="#E8EEF5" FontSize="13" TextWrapping="Wrap" Margin="0,2" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </ScrollViewer>
+                <TextBlock Grid.Row="2" Text="{Binding LogStatus}" ToolTip.Tip="{Binding LogStatus}" Foreground="#BBD1E6" FontSize="11" TextTrimming="CharacterEllipsis" Margin="8,4" />
+              </Grid>
+            </Border>
+            <Border Grid.ColumnSpan="3" IsVisible="{Binding LogsExpanded}" Background="#283644" BorderBrush="#91A5BA" BorderThickness="1" Padding="12">
+              <Grid RowDefinitions="36,Auto,*">
+                <Grid ColumnDefinitions="*,Auto,Auto"><TextBlock Text="运行日志" FontSize="20" Foreground="White" FontWeight="Bold" />
+                  <Button Classes="logTool" Grid.Column="1" Content="打开日志目录" Command="{Binding OpenLogsCommand}" Margin="0,0,10,0" />
+                  <Button Classes="logTool" Grid.Column="2" Content="收起日志" Command="{Binding ExpandLogsCommand}" />
+                </Grid>
+                <TextBlock Grid.Row="1" Text="{Binding LogStatus}" Foreground="#BBD1E6" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,8" />
+                <ScrollViewer Grid.Row="2" Name="ExpandedLogScroll" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsControl ItemsSource="{Binding Logs}"><ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Text="{Binding}" Foreground="#E8EEF5" FontSize="14" TextWrapping="Wrap" Margin="0,4" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+      <views:MotionPanel Name="MotionPanel" IsVisible="{Binding MotionPageVisible}" />
+    </Grid>
+  </Grid>
+</Window>

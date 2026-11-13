@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "protocol_package": "algocade.workflow.v1",
+  "runtime_service": "algocade.workflow.v1.WorkflowRuntime",
+  "contract_hash": "efe220a9dbd7c8bd92e9130ef57bf682154d9beb1d23d6790d7e12ba0fc817bb",
+  "workflow": {
+    "display_name": "\u6377\u548C\u7535\u673A_\u5DE6\u5DE5\u4F4D",
+    "description": "",
+    "relative_path": "\u6377\u548C\u7535\u673A_\u5DE6\u5DE5\u4F4D.workflow"
+  },
+  "runtime": {
+    "executable": "Algocade.exe",
+    "argument_template": [
+      "--workflow-runtime",
+      "--project",
+      "\u003Capplication-directory\u003E/AlgocadeProject",
+      "--workflow",
+      "\u6377\u548C\u7535\u673A_\u5DE6\u5DE5\u4F4D.workflow"
+    ],
+    "deployment": {
+      "path_base": "application-directory",
+      "requires_installed_algocade": true,
+      "bundle_runtime": false,
+      "discovery": {
+        "platform": "windows",
+        "registry_hive": "HKEY_LOCAL_MACHINE",
+        "registry_view": "Registry64",
+        "registry_key": "SOFTWARE\\Boray Technology\\Algocade",
+        "registry_value": "InstallFolder",
+        "executable_name": "Algocade.exe",
+        "environment_override": "ALGOCADE_RUNTIME"
+      },
+      "project_relative_directory": "AlgocadeProject",
+      "default_archive_relative_directory": "results",
+      "archive_root_argument": "--archive-root",
+      "archive_directory_request": null,
+      "recommended_archive_owner": "client",
+      "client_archive_formats": "TDMS numerical channels; PNG images; completion manifest and frame metadata",
+      "client_archive_partition": "run_id \u002B scope.id; bind SN before trigger; wait all required endpoint ends and durable flush",
+      "runtime_archive_directory_request_if_selected": ".",
+      "archive_run_name_request": "optional caller-chosen single directory name; 1-128 UTF-16 code units",
+      "archive_directory_naming": "caller name; collision appends _2, _3; omitted name defaults to run 1, run 2",
+      "requires_project_assets": true
+    },
+    "transport": "grpc-http2-plaintext-loopback",
+    "authorization_metadata": "authorization: Bearer \u003Cstdin-token\u003E",
+    "ready_stdout": "ALGOCADE_READY \u003Chttp://127.0.0.1:port\u003E \u003Ccontract_hash\u003E",
+    "minimum_receive_message_bytes": 33554432,
+    "client_lifecycle": {
+      "guidance_version": 1,
+      "control_template": "\u6377\u548C\u7535\u673A_\u5DE6\u5DE5\u4F4D.AGENT.md#reusable-concurrent-control-template-c",
+      "serialize_start_stop": true,
+      "cancel_preparation_before_start": true,
+      "drain_controls_before_release": true,
+      "cancel_observation_stops_run": false,
+      "retry_ambiguous_start": false,
+      "forced_exit_confirms_device_cleanup": false,
+      "owner_eof_cleanup_budget_seconds": 10
+    }
+  },
+  "inputs": [],
+  "trigger_inputs": [
+    {
+      "trigger_id": "072bda1c-27ff-425a-8c92-99af8b7f8200",
+      "display_name": "\u5916\u90E8\u89E6\u53D1\u7ED3\u675F",
+      "rpc": "FireTrigger",
+      "boundary": "current-timeline-on-consumption",
+      "queue_capacity": 64
+    },
+    {
+      "trigger_id": "1a5bd3ed-4563-4e53-9660-bf0e108b6d34",
+      "display_name": "\u5916\u90E8\u89E6\u53D1\u5F00\u59CB",
+      "rpc": "FireTrigger",
+      "boundary": "current-timeline-on-consumption",
+      "queue_capacity": 64
+    }
+  ],
+  "public_outputs": [],
+  "observations": [
+    {
+      "agent_key": "observation_2db00035b83e433fb6a639a4783a1f5d",
+      "display_name": "ONNX \u63A8\u7406 \u00B7 \u53E0\u52A0\u56FE\u50CF",
+      "kind": "Observation",
+      "endpoint_id": "2db00035-b83e-433f-b6a6-39a4783a1f5d",
+      "rpc_method": "Observe_Recording_2db00035b83e433fb6a639a4783a1f5d",
+      "declared_type": "image",
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "image"
+      ]
+    },
+    {
+      "agent_key": "observation_8f52b925790446c6b99cda621afd048c",
+      "display_name": "AIKIT\u65F6\u9891\u6210\u50CF \u00B7 Image",
+      "kind": "Observation",
+      "endpoint_id": "8f52b925-7904-46c6-b99c-da621afd048c",
+      "rpc_method": "Observe_Recording_8f52b925790446c6b99cda621afd048c",
+      "declared_type": "image",
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "image"
+      ]
+    },
+    {
+      "agent_key": "observation_a04accef7b87493cb5d6cbc306b9a539",
+      "display_name": "ONNX \u63A8\u7406 \u00B7 \u901A\u8FC7",
+      "kind": "Observation",
+      "endpoint_id": "a04accef-7b87-493c-b5d6-cbc306b9a539",
+      "rpc_method": "Observe_Recording_a04accef7b87493cb5d6cbc306b9a539",
+      "declared_type": "bool",
+      "value_contract": {
+        "cardinality": "ExactlyOne"
+      },
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "bool"
+      ]
+    },
+    {
+      "agent_key": "observation_d87a68ad8fc8407d93ac795aa5910878",
+      "display_name": "\u5355\u4F4D\u6362\u7B97 \u00B7 Out",
+      "kind": "Observation",
+      "endpoint_id": "d87a68ad-8fc8-407d-93ac-795aa5910878",
+      "rpc_method": "Observe_Recording_d87a68ad8fc8407d93ac795aa5910878",
+      "declared_type": "signal-frame",
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "signal-frame"
+      ]
+    },
+    {
+      "agent_key": "observation_ecebf536a5944db6a1577d9d07fe8b9f",
+      "display_name": "\u89E6\u53D1\u91C7\u96C6 \u00B7 CH1",
+      "kind": "Observation",
+      "endpoint_id": "ecebf536-a594-4db6-a157-7d9d07fe8b9f",
+      "rpc_method": "Observe_Recording_ecebf536a5944db6a1577d9d07fe8b9f",
+      "declared_type": "signal-frame",
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "signal-frame"
+      ]
+    }
+  ]
+}

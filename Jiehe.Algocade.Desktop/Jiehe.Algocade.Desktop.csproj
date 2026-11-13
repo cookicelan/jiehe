@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.0.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.0.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.1" />
+    <ProjectReference Include="../Jiehe.Algocade.Core/Jiehe.Algocade.Core.csproj" />
+    <ProjectReference Include="../Jiehe.Algocade.Infrastructure/Jiehe.Algocade.Infrastructure.csproj" />
+    <Content Include="../SvmRuntime/*.py;../SvmRuntime/requirements.txt" Link="SvmRuntime/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../SvmRuntime/models/model.joblib" Link="SvmRuntime/models/model.joblib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../SvmRuntime/requirements-windows-runtime.txt" Link="SvmRuntime/requirements-windows-runtime.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../SvmRuntime/Python/**/*" Exclude="../SvmRuntime/Python/**/__pycache__/**;../SvmRuntime/Python/Lib/site-packages/bin/**;../SvmRuntime/Python/Scripts/**" Link="SvmRuntime/Python/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../AlgocadeProject/**/*" Exclude="../AlgocadeProject/**/results/**;../AlgocadeProject/**/.algocade/**;../AlgocadeProject/**/logs/**" Link="AlgocadeProject/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../packaging/windows/运行要求.txt" Link="运行要求.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The alias retains the apphost's embedded Desktop.dll entry; guard mode exits before Avalonia initializes. -->
+  <Target Name="CopyMotionGuardDebugHost" AfterTargets="Build" Condition="'$(UseAppHost)' != 'false' and Exists('$(TargetDir)$(AssemblyName).exe')">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe" DestinationFiles="$(TargetDir)Jiehe.MotionGuard.exe" />
+  </Target>
+  <Target Name="CopyMotionGuardPublishHost" AfterTargets="Publish" Condition="Exists('$(PublishDir)$(AssemblyName).exe')">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFiles="$(PublishDir)Jiehe.MotionGuard.exe" />
+  </Target>
+</Project>

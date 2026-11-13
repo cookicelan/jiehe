@@ -1,0 +1,7 @@
+# Runtime needed only for SVM. Algocade has its own independently installed runtime.
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+joblib==1.5.3
+soundfile==0.13.1
+npTDMS==1.10.0

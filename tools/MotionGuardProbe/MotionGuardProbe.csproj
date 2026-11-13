@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../Jiehe.Algocade.Infrastructure/Jiehe.Algocade.Infrastructure.csproj" /></ItemGroup>
+</Project>

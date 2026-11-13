@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jiehe.Algocade.Desktop.Views.OutputJogPanel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="OutputRow"><Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,3">
+      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" />
+      <Button Name="OutputToggleButton" Grid.Column="2" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" MinHeight="32" MinWidth="76" Padding="10,3" />
+    </Grid></DataTemplate>
+  </UserControl.Resources>
+  <Border Background="#EAF0F5" BorderBrush="#A7B7C6" BorderThickness="1" Padding="10">
+    <StackPanel Spacing="6">
+      <Grid ColumnDefinitions="*,Auto"><TextBlock Text="输出控制" FontSize="19" FontWeight="Bold" /><Button Grid.Column="1" Content="全部关闭" Command="{Binding CloseManualOutputsCommand}" /></Grid>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+        <ItemsControl ItemsSource="{Binding JogPointsA}" ItemTemplate="{StaticResource OutputRow}" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding JogPointsB}" ItemTemplate="{StaticResource OutputRow}" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

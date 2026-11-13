@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jiehe.Algocade.Tests/Jiehe.Algocade.Tests.csproj" />
+  </Folder>
+  <Project Path="Jiehe.Algocade.Core/Jiehe.Algocade.Core.csproj" />
+  <Project Path="Jiehe.Algocade.Infrastructure/Jiehe.Algocade.Infrastructure.csproj" />
+  <Project Path="Jiehe.Algocade.Desktop/Jiehe.Algocade.Desktop.csproj" />
+</Solution>

@@ -1,0 +1,5 @@
+# Complete Windows x64 SVM runtime lock; use with Python 3.10.11.
+-r requirements.txt
+threadpoolctl==3.6.0
+cffi==2.1.0
+pycparser==3.0

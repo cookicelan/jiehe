@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="using:Jiehe.Algocade.Desktop.Views" x:Class="Jiehe.Algocade.Desktop.Views.MotionPanel">
+  <Border Background="#F3F6F9" Padding="20">
+    <ScrollViewer><StackPanel Spacing="12">
+      <TextBlock Text="A/B 双工位" FontSize="24" FontWeight="Bold" />
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="运动卡IP" VerticalAlignment="Center" />
+        <TextBox Text="{Binding MotionIp}" IsEnabled="{Binding MotionParametersEnabled}" Width="180" />
+        <Button Content="连接运动卡" Command="{Binding ConnectMotionCommand}" />
+        <Button Content="断开运动卡" Command="{Binding DisconnectMotionCommand}" ToolTip.Tip="已进位的机构先按顺序复位，再关闭连接" />
+        <TextBlock Text="{Binding MotionStatus}" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="24">
+        <CheckBox Name="AllowRealOutputsCheck" Content="允许真实机构输出（本次启动有效）" IsChecked="{Binding AllowRealOutputs}" />
+        <CheckBox Name="EmptyFixtureTestCheck" Content="空载机构调试（仅手动，忽略电机在位）" IsChecked="{Binding EmptyFixtureTest}" IsEnabled="{Binding MotionSelectionEnabled}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="机构调试工位" FontWeight="Bold" VerticalAlignment="Center" />
+        <ComboBox Name="MotionStationSelector" ItemsSource="{Binding MotionStationOptions}" SelectedIndex="{Binding SelectedMotionStation}" IsEnabled="{Binding MotionSelectionEnabled}" Width="190" />
+        <Button Content="{Binding EnterFixtureText}" Command="{Binding EnterFixtureCommand}" />
+        <Button Content="{Binding HomeFixtureText}" Command="{Binding HomeFixtureCommand}" />
+        <Button Content="停止 / 顺序复位" Command="{Binding StopCommand}" />
+      </StackPanel>
+      <TextBlock Text="{Binding MotionDetail}" TextWrapping="Wrap" FontSize="15" />
+      <views:OutputJogPanel Name="OutputJogPanel" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+        <Border Name="MotionACard" PointerPressed="SelectStationA" Cursor="Hand" ToolTip.Tip="点击选择A工位" Background="White" BorderBrush="{Binding SelectionBrush}" BorderThickness="2" Padding="14" DataContext="{Binding MotionA}">
+          <StackPanel Spacing="10"><TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" />
+            <Grid ColumnDefinitions="*,*">
+              <ItemsControl ItemsSource="{Binding Inputs}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontSize="15" Margin="0,5" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Outputs}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontSize="15" Margin="0,5" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Name="MotionBCard" PointerPressed="SelectStationB" Cursor="Hand" ToolTip.Tip="点击选择B工位" Grid.Column="1" Background="White" BorderBrush="{Binding SelectionBrush}" BorderThickness="2" Padding="14" DataContext="{Binding MotionB}">
+          <StackPanel Spacing="10"><TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" />
+            <Grid ColumnDefinitions="*,*">
+              <ItemsControl ItemsSource="{Binding Inputs}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontSize="15" Margin="0,5" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Outputs}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontSize="15" Margin="0,5" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <StackPanel IsEnabled="{Binding MotionParametersEnabled}" Spacing="8">
+        <CheckBox Content="限位原始输入=1时有效" IsChecked="{Binding LimitsHigh}" />
+        <CheckBox Content="电机在位原始输入=1时有效" IsChecked="{Binding PresentHigh}" />
+        <Grid ColumnDefinitions="Auto,140,Auto,140" ColumnSpacing="10">
+          <TextBlock Text="气缸到位超时/s" VerticalAlignment="Center" /><NumericUpDown Grid.Column="1" Minimum="0.1" Maximum="60" Increment="0.1" Value="{Binding CylinderTimeout}" />
+          <TextBlock Grid.Column="2" Text="工作位确认后等待/s" VerticalAlignment="Center" /><NumericUpDown Grid.Column="3" Name="WorkPositionWaitInput" Minimum="0" Maximum="60" Increment="0.1" Value="{Binding FixtureSettle}" />
+        </Grid>
+      </StackPanel>
+      <Button Content="保存设置" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" />
+    </StackPanel></ScrollViewer>
+  </Border>
+</UserControl>

@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+build/
+publish/
+results/
+TestResults/
+.vs/
+*.user
+*.log
+**/__pycache__/
+*.pyc
+SvmRuntime/Python/
+AlgocadeProject/**/results/
+AlgocadeProject/**/.algocade/

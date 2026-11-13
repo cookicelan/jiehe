@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Jiehe.Algocade.Core/Jiehe.Algocade.Core.csproj" />
+    <ProjectReference Include="../../Jiehe.Algocade.Infrastructure/Jiehe.Algocade.Infrastructure.csproj" />
+    <Content Include="../../AlgocadeProject/**/*" Link="AlgocadeProject/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../SvmRuntime/**/*" Exclude="../../SvmRuntime/**/__pycache__/**" Link="SvmRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
