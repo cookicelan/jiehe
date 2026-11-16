@@ -103,6 +103,7 @@
                   </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Text="试验名称" /><TextBox Text="{Binding TestLabel}" IsEnabled="{Binding CaptureSettingsEnabled}" />
+                <CheckBox Name="CaptureOnlyValidationInput" Content="仅采集验证（本次启动有效）" IsChecked="{Binding CaptureOnlyValidation, Mode=TwoWay}" IsEnabled="{Binding CaptureSettingsEnabled}" />
                 <TextBlock Text="听音增益 / 倍" />
                 <NumericUpDown Value="{Binding ListeningGain}" Minimum="1" Maximum="1000" Increment="10" />
                 <TextBlock Text="传感器判稳超时 / 秒" />

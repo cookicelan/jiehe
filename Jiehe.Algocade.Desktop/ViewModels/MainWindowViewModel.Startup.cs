@@ -5,6 +5,16 @@ public sealed partial class MainWindowViewModel
     private Task? startupTask, devicesTask, startCollectionTask, stopCollectionTask;
     private CancellationTokenSource? devicesStop, startCollectionStop;
     private bool devicesConnecting, startingCollection, stopping, previewPaused;
+    private bool captureOnlyValidation;
+    public bool CaptureOnlyValidation
+    {
+        get => captureOnlyValidation;
+        set
+        {
+            if (!CaptureSettingsEnabled || !Set(ref captureOnlyValidation, value)) return;
+            RefreshCommands();
+        }
+    }
     private bool LifecycleBusy => devicesConnecting || startingCollection || stopping;
     private bool EffectiveListening => ListeningEnabled && !previewPaused && !closed;
     private bool CanStartCollection => !closed && !LifecycleBusy && !busy && !testing && !motionBusy && !jogBusy &&
@@ -55,7 +65,7 @@ public sealed partial class MainWindowViewModel
                 { failures.Add("采集卡：" + ex.GetBaseException().Message); LogError("采集自动连接失败：" + ex); }
             }
             ct.ThrowIfCancellationRequested();
-            if (!MotionConnected)
+            if (!CaptureOnlyValidation && !MotionConnected)
             {
                 try { await ConnectMotionAsync(); }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -84,17 +94,18 @@ public sealed partial class MainWindowViewModel
         RefreshCommands();
         try
         {
-            // The main Start button always runs the complete fixture/capture/inference cycle,
-            // including settings created by the earlier capture-only bench version.
-            MotionEnabled = true;
+            // Only the explicit session setting can bypass fixture motion.
+            MotionEnabled = !CaptureOnlyValidation;
             await ConnectDevicesAsync();
             ct.ThrowIfCancellationRequested();
             if (closed) return;
             if (client?.IsConnected != true) throw new IOException("采集接口连接未就绪，请查看运行日志并重试。");
-            if (!MotionConnected) throw new IOException("运动控制卡连接未就绪，不能开始完整测试流程，请查看运行日志并重试。");
+            if (!CaptureOnlyValidation && !MotionConnected) throw new IOException("运动控制卡连接未就绪，不能开始完整测试流程，请查看运行日志并重试。");
             // Startup only reads IO; an explicit Start authorizes the complete automatic sequence.
-            AllowRealOutputs = true;
-            Log("开始完整测试：A工位横移、夹紧、顶针进位→工作位后等待→正转前等待→传感器判稳→正转采集→反转前等待及采集→回原及收尾→工位切换等待→B工位同样执行，交替循环。");
+            AllowRealOutputs = !CaptureOnlyValidation;
+            Log(CaptureOnlyValidation
+                ? "开始仅采集验证：A工位等待及判稳→正转3秒→反转前等待→反转3秒→原生归档切分→B工位同样执行。"
+                : "开始完整测试：A工位横移、夹紧、顶针进位→工作位后等待→正转前等待→传感器判稳→正转采集→反转前等待及采集→回原及收尾→工位切换等待→B工位同样执行，交替循环。");
             previewPaused = false;
             startingCollection = false;
             await RunAlternatingAsync();
