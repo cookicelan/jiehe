@@ -1,0 +1,96 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Jiehe.Algocade.Desktop.Views" x:Class="Jiehe.Algocade.Desktop.MainWindow"
+        Title="捷和电机 · 双工位异音检测" Width="1680" Height="1000" MinWidth="1280" MinHeight="800" Background="#DDE3EA">
+  <Grid RowDefinitions="52,42,58,Auto,*,28">
+    <Border Background="#263341" Padding="18,0">
+    <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="捷和电机 · 双工位异音检测" Foreground="White" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Content="实时检测" Command="{Binding HomeCommand}" Foreground="White" Background="#3A536C" />
+          <Button Content="数据管理" Command="{Binding RecordsCommand}" Foreground="White" Background="#3A536C" />
+          <Button Content="参数设置" Command="{Binding SettingsCommand}" Foreground="White" Background="#3A536C" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Background="#EEF1F5" BorderBrush="#BEC8D4" BorderThickness="0,0,0,1" Padding="18,0">
+      <Grid ColumnDefinitions="220,250,*,250">
+        <TextBlock Text="{Binding PlcStatus}" Foreground="#9A6510" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Algocade：" /><TextBlock Text="{Binding Connection}" FontWeight="Bold" /></StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="采集卡：" /><TextBlock Text="{Binding CardStatus}" FontWeight="Bold" /></StackPanel>
+        <TextBlock Grid.Column="3" Text="{Binding AudioStatus}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="2" Background="#F2F8F5" BorderBrush="#AABDB4" BorderThickness="1" Margin="10,6" Padding="14,0">
+      <Grid ColumnDefinitions="*,Auto,180">
+        <TextBlock Text="{Binding Listening}" Foreground="#0B8053" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Text="音量" VerticalAlignment="Center" /><TextBlock Text="{Binding Volume, StringFormat={}{0:0}%}" VerticalAlignment="Center" /></StackPanel>
+        <Slider Grid.Column="2" Value="{Binding Volume, Mode=TwoWay}" Minimum="0" Maximum="100" Margin="12,0,0,0" />
+      </Grid>
+    </Border>
+    <StackPanel Grid.Row="3" Margin="10,0,10,6" Spacing="6">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*">
+        <Button Content="连接采集" Command="{Binding ConnectCommand}" Margin="0,0,6,0" />
+        <Button Grid.Column="1" Content="停止采集 / 断开" Command="{Binding DisconnectCommand}" Margin="0,0,6,0" />
+        <Button Grid.Column="2" Content="手动联调" Command="{Binding ManualCommand}" />
+        <TextBlock Grid.Column="3" Text="{Binding Notification}" Foreground="#72531E" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </Grid>
+      <Border IsVisible="{Binding ManualVisible}" Background="#FFF3D6" Padding="10">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="仅发送软件联调事件，不控制真实电机：" VerticalAlignment="Center" />
+          <Button x:Name="ManualAButton" Content="A 工位正反转联调" Command="{Binding ManualACommand}" />
+          <Button x:Name="ManualBButton" Content="B 工位正反转联调" Command="{Binding ManualBCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <Grid Grid.Row="4" Margin="10,0,10,8">
+      <Grid IsVisible="{Binding IsHome}" RowDefinitions="*,130">
+        <Grid ColumnDefinitions="*,*">
+          <views:StationPanel DataContext="{Binding A}" Margin="0,0,4,0" />
+          <views:StationPanel Grid.Column="1" DataContext="{Binding B}" Margin="4,0,0,0" />
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,380" Margin="0,8,0,0">
+          <Border Background="#283644" BorderBrush="#ABB7C4" BorderThickness="1" Margin="0,0,6,0">
+            <Grid RowDefinitions="32,*"><TextBlock Text="运行日志" Foreground="White" FontSize="18" FontWeight="Bold" Margin="12,4" />
+              <ListBox Grid.Row="1" ItemsSource="{Binding Logs}" Background="#344352" Foreground="#E8EEF5" FontSize="12" BorderThickness="0" Padding="6,0">
+                <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="#E8EEF5" FontSize="12" TextWrapping="NoWrap" /></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Border>
+          <Border Grid.Column="1" Background="#283644" BorderBrush="#ABB7C4" BorderThickness="1">
+            <Grid RowDefinitions="36,*">
+              <Grid ColumnDefinitions="*,Auto" Margin="14,6"><TextBlock Text="今日统计" Foreground="White" FontSize="18" FontWeight="Bold" /><TextBlock Grid.Column="1" Text="{Binding Today}" Foreground="#BECBDC" /></Grid>
+              <Grid Grid.Row="1" ColumnDefinitions="*,*,*" Margin="12,12">
+                <StackPanel><TextBlock Text="已判定" Foreground="#C9D2DE" /><TextBlock Text="{Binding Total}" Foreground="White" FontSize="37" FontWeight="Bold" /></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Text="OK" Foreground="#58DAA0" /><TextBlock Text="{Binding Ok}" Foreground="#58DAA0" FontSize="37" FontWeight="Bold" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="NG" Foreground="#FF847E" /><TextBlock Text="{Binding Ng}" Foreground="#FF847E" FontSize="37" FontWeight="Bold" /></StackPanel>
+              </Grid>
+            </Grid>
+          </Border>
+        </Grid>
+      </Grid>
+      <Border IsVisible="{Binding SettingsVisible}" Background="#F6F8FA" Padding="28">
+        <ScrollViewer><StackPanel Spacing="12" MaxWidth="850" HorizontalAlignment="Left">
+          <TextBlock Text="参数设置" FontSize="25" FontWeight="Bold" />
+          <TextBlock Text="采样率、灵敏度、三秒窗口和时频图阈值由 Algocade 工程配置，本界面不显示无效的算法修改项。" TextWrapping="Wrap" />
+          <TextBlock Text="产线号码" /><TextBox Text="{Binding ProductionLine, Mode=TwoWay}" Width="600" />
+          <TextBlock Text="系列" /><TextBox Text="{Binding Series, Mode=TwoWay}" />
+          <TextBlock Text="电机型号" /><TextBox Text="{Binding MotorModel, Mode=TwoWay}" />
+          <CheckBox Content="启用 SVM 联合分析与最终判定（关闭后为仅采集听音，仍展示 Algocade 图片结果）" IsChecked="{Binding FullAnalysis, Mode=TwoWay}" />
+          <TextBlock Text="手动联调换向等待 / 秒（真实时序以 PLC 为准）" /><NumericUpDown Value="{Binding ChangeoverSeconds, Mode=TwoWay}" Minimum="0" Maximum="600" />
+          <TextBlock Text="数据根目录" /><TextBox Text="{Binding StorageRoot, Mode=TwoWay}" />
+          <TextBlock Text="SVM 使用的 Python 路径或命令（Algocade 运行不依赖此设置）" /><TextBox Text="{Binding PythonExe, Mode=TwoWay}" />
+          <TextBlock Text="先断开采集再保存；目录与 Python 路径修改后重启生效。" Foreground="#9A6510" />
+          <Button Content="保存设置" Command="{Binding SaveSettingsCommand}" />
+        </StackPanel></ScrollViewer>
+      </Border>
+      <Border IsVisible="{Binding RecordsVisible}" Background="#F6F8FA" Padding="24">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <TextBlock Text="检测数据与业务记录" FontSize="25" FontWeight="Bold" />
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,12"><Button Content="刷新记录" Command="{Binding RecordsCommand}" /><Button Content="打开数据目录" Command="{Binding OpenFolderCommand}" /><TextBlock Text="显示最近 300 条；原始 TDMS 由 Algocade 按 Run 归档。" VerticalAlignment="Center" /></StackPanel>
+          <ListBox Grid.Row="2" ItemsSource="{Binding Records}" FontSize="15" />
+        </Grid>
+      </Border>
+    </Grid>
+    <Border Grid.Row="5" Background="#344352" Padding="12,3"><TextBlock Text="单工程 CH1 / CH2 · 听音覆盖正转、换向等待、反转 · SVM 为正反转联合判定 · 设备动作由外部 PLC 独立执行" Foreground="#D6DFE9" FontSize="12" /></Border>
+  </Grid>
+</Window>

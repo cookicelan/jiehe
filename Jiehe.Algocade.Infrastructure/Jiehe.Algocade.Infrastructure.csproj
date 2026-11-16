@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Jiehe.Algocade.Core/Jiehe.Algocade.Core.csproj" />
+    <PackageReference Include="Google.Protobuf" Version="3.34.1" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.83.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.83.0" PrivateAssets="All" />
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <Protobuf Include="../AlgocadeProject/捷和电机.proto" GrpcServices="Client" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.0.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.0.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.1" />
+    <ProjectReference Include="../Jiehe.Algocade.Core/Jiehe.Algocade.Core.csproj" />
+    <ProjectReference Include="../Jiehe.Algocade.Infrastructure/Jiehe.Algocade.Infrastructure.csproj" />
+    <Content Include="../SvmRuntime/**/*" Exclude="../SvmRuntime/**/__pycache__/**" Link="SvmRuntime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../AlgocadeProject/**/*" Exclude="../AlgocadeProject/**/results/**;../AlgocadeProject/**/.algocade/**;../AlgocadeProject/**/logs/**" Link="AlgocadeProject/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
