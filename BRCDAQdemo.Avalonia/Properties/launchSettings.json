@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "离线界面预览": {
+      "commandName": "Project",
+      "commandLineArgs": "--offline"
+    },
+    "现场硬件联调": {
+      "commandName": "Project"
+    }
+  }
+}

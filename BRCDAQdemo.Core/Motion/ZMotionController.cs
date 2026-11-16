@@ -22,6 +22,9 @@ namespace BRCDAQdemo.Core.Motion
 
     public sealed class MotionIoSnapshot
     {
+        public MotionIoSnapshot StationB { get; set; }
+        public MotionIoSnapshot For(TestStation station) => station == TestStation.A ? this
+            : StationB ?? throw new InvalidOperationException("B工位IO状态尚未读取。");
         public bool SensorCylinderHome { get; set; }
         public bool SensorCylinderWork { get; set; }
         public bool PowerPressHome { get; set; }
@@ -124,20 +127,9 @@ namespace BRCDAQdemo.Core.Motion
             lock (_syncRoot)
             {
                 EnsureConnected();
-                return new MotionIoSnapshot
-                {
-                    SensorCylinderHome = ReadInputUnsafe(MotionIoMap.SensorCylinderHome),
-                    SensorCylinderWork = ReadInputUnsafe(MotionIoMap.SensorCylinderWork),
-                    PowerPressHome = ReadInputUnsafe(MotionIoMap.PowerPressHome),
-                    PowerPressWork = ReadInputUnsafe(MotionIoMap.PowerPressWork),
-                    PowerSlideHome = ReadInputUnsafe(MotionIoMap.PowerSlideHome),
-                    PowerSlideWork = ReadInputUnsafe(MotionIoMap.PowerSlideWork),
-                    MotorPresent = ReadInputUnsafe(MotionIoMap.MotorPresent),
-                    SensorValve = ReadOutputUnsafe(MotionIoMap.SensorValve),
-                    PowerPressValve = ReadOutputUnsafe(MotionIoMap.PowerPressValve),
-                    PowerSlideValve = ReadOutputUnsafe(MotionIoMap.PowerSlideValve),
-                    Timestamp = DateTime.Now
-                };
+                var snapshot = StationIoMap.A.Read(this);
+                snapshot.StationB = StationIoMap.B.Read(this);
+                return snapshot;
             }
         }
 

@@ -363,7 +363,7 @@ namespace BRCDAQdemo.Core.Lib
                     throw new Exception(GetLastError());
                 return (SourceType)trigerSource;
             }
-            public unsafe double GetModulePropertySampleRate()
+            public virtual unsafe double GetModulePropertySampleRate()
             {
                 double sampleRate = 0;
                 if (get_module_property(_mHandle, ModulePropertyType.SampleRate, &sampleRate, null) != 0)
@@ -371,19 +371,19 @@ namespace BRCDAQdemo.Core.Lib
                 return sampleRate;
             }
 
-            public unsafe void SetModulePropertyClockSource(SourceType sourceType)
+            public virtual unsafe void SetModulePropertyClockSource(SourceType sourceType)
             {
                 int source = (int)sourceType;
                 if (set_module_property(_mHandle, ModulePropertyType.ClockSource, &source, null) != 0)
                     throw new Exception(GetLastError());
             }
-            public unsafe void SetModulePropertyTrigerSource(SourceType sourceType)
+            public virtual unsafe void SetModulePropertyTrigerSource(SourceType sourceType)
             {
                 int source = (int)sourceType;
                 if (set_module_property(_mHandle, ModulePropertyType.TrigerSource, &source, null) != 0)
                     throw new Exception(GetLastError());
             }
-            public unsafe void SetModulePropertySampleRate(double sampleRate)
+            public virtual unsafe void SetModulePropertySampleRate(double sampleRate)
             {
                 if (set_module_property(_mHandle, ModulePropertyType.SampleRate, &sampleRate, null) != 0)
                     throw new Exception(GetLastError());
@@ -419,7 +419,7 @@ namespace BRCDAQdemo.Core.Lib
                     throw new Exception(GetLastError());
                 return (CouplingMode)couplingMode;
             }
-            public unsafe void SetChannelPropertyEnabled(int channelIndex, bool enabled)
+            public virtual unsafe void SetChannelPropertyEnabled(int channelIndex, bool enabled)
             {
                 byte value = (byte)(enabled ? 1 : 0);
                 if (set_channel_property(_mHandle, channelIndex, ChannelPropertyType.Enabled, &value, null) != 0)
@@ -430,12 +430,12 @@ namespace BRCDAQdemo.Core.Lib
                 if (set_channel_property(_mHandle, channelIndex, ChannelPropertyType.Gain, &gain, null) != 0)
                     throw new Exception(GetLastError());
             }
-            public unsafe void SetChannelPropertyCurrent(int channelIndex, double current)
+            public virtual unsafe void SetChannelPropertyCurrent(int channelIndex, double current)
             {
                 if (set_channel_property(_mHandle, channelIndex, ChannelPropertyType.Current, &current, null) != 0)
                     throw new Exception(GetLastError());
             }
-            public unsafe void SetChannelPropertyCouplingMode(int channelIndex, CouplingMode couplingMode)
+            public virtual unsafe void SetChannelPropertyCouplingMode(int channelIndex, CouplingMode couplingMode)
             {
                 int value = (int)couplingMode;
                 if (set_channel_property(_mHandle, channelIndex, ChannelPropertyType.CouplingMode, &value, null) != 0)
@@ -443,22 +443,22 @@ namespace BRCDAQdemo.Core.Lib
             }
             #endregion
 
-            public void Disconnect()
+            public virtual void Disconnect()
             {
                 if (disconnect_module(_mHandle) < 0)
                     throw new Exception(GetLastError());
             }
-            public void Start(bool rawValue = false)
+            public virtual void Start(bool rawValue = false)
             {
                 if (start(_mHandle, rawValue) != 0)
                     throw new Exception(GetLastError());
             }
-            public void Stop()
+            public virtual void Stop()
             {
                 if (stop(_mHandle) != 0)
                     throw new Exception(GetLastError());
             }
-            public unsafe void GetChannelsData(Memory<double> array, TimeSpan timeout)
+            public virtual unsafe void GetChannelsData(Memory<double> array, TimeSpan timeout)
             {
                 if (array.Length % _moduleInfo.ChannelCount != 0)
                     throw new InvalidOperationException("数组长度必须是通道数的整数倍");

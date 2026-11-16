@@ -28,6 +28,7 @@ bool zmotionOk = TryLoad("zmotion.dll");
 bool zauxOk = TryLoad("zauxdll.dll");
 Console.WriteLine();
 Console.WriteLine(zmotionOk && zauxOk ? "检测结果：DLL加载通过。" : "检测结果：DLL加载失败，请把本窗口内容截图发回。");
+Environment.ExitCode = zmotionOk && zauxOk ? 0 : 1;
 if (!Console.IsInputRedirected)
 {
     Console.WriteLine("按任意键退出...");

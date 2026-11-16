@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:BRCDAQdemo.Avalonia.Controls"
         xmlns:converters="clr-namespace:BRCDAQdemo.Avalonia.Converters"
@@ -32,33 +32,43 @@
         <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
           <TextBlock Text="{Binding ConnectionText}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding MotionConnectionText}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource BrandPrimaryBrush}" />
+          <TextBlock Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" MaxWidth="480" Foreground="{DynamicResource BrandPrimaryBrush}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
           <Button Classes="primary"
                   Command="{Binding StartCommand}"
                   IsEnabled="{Binding StartButtonEnabled}"
-                  Content="开始采集" />
+                  Content="启动交替测试" />
           <Button Command="{Binding StopCommand}"
                   IsEnabled="{Binding StopButtonEnabled}"
-                  Content="停止采集" />
+                  Content="停止交替测试" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <TabControl Grid.Row="1" Margin="14">
+    <TabControl x:Name="MainTabs" Grid.Row="1" Margin="14">
       <TabItem Header="采集界面">
         <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
           <Border Padding="12,4" Background="{DynamicResource SurfaceCardBrush}" CornerRadius="8">
+            <StackPanel Spacing="5">
             <WrapPanel Orientation="Horizontal">
               <CheckBox x:Name="RealTimeWaveformCheckBox" Content="实时波形（1秒/帧）" IsChecked="{Binding RealTimeWaveformEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" ToolTip.Tip="关闭后只在每个方向采集结束时显示波形；数据保存、模型检测和听音照常。" />
-              <CheckBox Content="采集时实时听音（ch1）" IsChecked="{Binding LiveListeningEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" />
+              <CheckBox x:Name="LiveListeningCheckBox" Content="采集时实时听音（A/CH1，B/CH2）" IsChecked="{Binding LiveListeningEnabled}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" />
               <TextBlock Text="耳机音量" VerticalAlignment="Center" />
               <Slider Minimum="0" Maximum="100" Value="{Binding LiveListeningVolume}" Width="150" Margin="8,0" />
               <TextBlock Text="{Binding LiveListeningVolume, StringFormat={}{0:0}%}" VerticalAlignment="Center" Margin="0,0,16,0" />
               <TextBlock Text="{Binding LiveListeningStatus}" VerticalAlignment="Center" Foreground="{DynamicResource BrandPrimaryBrush}" Margin="0,0,16,0" />
               <TextBlock Text="耳机请设为Windows默认输出；采集结束自动静音" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
             </WrapPanel>
+            <WrapPanel Orientation="Horizontal">
+              <TextBlock Text="起始工位" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ComboBox x:Name="FirstStationComboBox" ItemsSource="{Binding FirstStationOptions}" SelectedItem="{Binding FirstStation}" IsEnabled="{Binding !Started}" Width="70" Margin="0,0,16,0" />
+              <CheckBox x:Name="ContinuousAlternatingCheckBox" Content="连续交替（取消勾选只测所选工位一次）" IsChecked="{Binding ContinuousAlternating}" IsEnabled="{Binding !Started}" Margin="0,0,16,0" />
+              <TextBlock x:Name="CurrentStationText" Text="{Binding CurrentStationText}" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource BrandPrimaryBrush}" />
+              <TextBlock Text="{Binding StationA.CompletedCount, StringFormat=A完成：{0}}" Margin="16,0,8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding StationA.State}" />
+              <TextBlock Text="{Binding StationB.CompletedCount, StringFormat=B完成：{0}}" VerticalAlignment="Center" ToolTip.Tip="{Binding StationB.State}" />
+            </WrapPanel>
+            </StackPanel>
           </Border>
           <Grid Grid.Row="1" ColumnDefinitions="2.8*,64,64,1.1*,*" ColumnSpacing="12">
             <Border Background="{DynamicResource SurfaceCardBrush}"
@@ -72,19 +82,19 @@
                   <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionText}" FontWeight="SemiBold" TextWrapping="Wrap" />
 
                   <TextBlock Grid.Row="1" Grid.Column="0" Text="电机型号" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MotorModelOptions}" SelectedItem="{Binding MotorModel, Mode=TwoWay}" MinWidth="220" />
+                  <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MotorModelOptions}" SelectedItem="{Binding MotorModel, Mode=TwoWay}" IsEnabled="{Binding !Started}" MinWidth="220" />
 
                   <TextBlock Grid.Row="2" Grid.Column="0" Text="电机系列" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding MotorSeriesOptions}" SelectedItem="{Binding MotorSeries, Mode=TwoWay}" MinWidth="220" />
+                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding MotorSeriesOptions}" SelectedItem="{Binding MotorSeries, Mode=TwoWay}" IsEnabled="{Binding !Started}" MinWidth="220" />
 
                   <TextBlock Grid.Row="3" Grid.Column="0" Text="产线" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding ProductionLineOptions}" SelectedItem="{Binding ProductionLine, Mode=TwoWay}" MinWidth="220" />
+                  <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding ProductionLineOptions}" SelectedItem="{Binding ProductionLine, Mode=TwoWay}" IsEnabled="{Binding !Started}" MinWidth="220" />
 
                   <TextBlock Grid.Row="4" Grid.Column="0" Text="OK/NG标签" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                   <ComboBox Grid.Row="4"
                             Grid.Column="1"
                             ItemsSource="{Binding FileLabelOptions}"
-                            SelectedItem="{Binding FileLabelStatus, Mode=TwoWay}"
+                            SelectedItem="{Binding FileLabelStatus, Mode=TwoWay}" IsEnabled="{Binding !Started}"
                             ToolTip.Tip="新采集文件名会带 OK/NG 标签，供后续监督训练使用" />
                 </Grid>
 
@@ -382,7 +392,7 @@
               </GroupBox>
 
               <GroupBox Header="实时听音">
-                <TextBlock Margin="0,6" Text="请在采集界面开启实时听音。仅正转、反转实际采集期间播放ch1振动信号，采集结束自动静音。" TextWrapping="Wrap" />
+                <TextBlock Margin="0,6" Text="请在采集界面开启实时听音。仅正转、反转实际采集期间播放当前工位振动信号（A=CH1，B=CH2），采集结束自动静音。" TextWrapping="Wrap" />
               </GroupBox>
 
               <GroupBox Header="音频尺度">
@@ -441,7 +451,7 @@
                 </StackPanel>
               </GroupBox>
 
-              <GroupBox Header="流程参数">
+              <GroupBox Header="流程参数" IsEnabled="{Binding !Started}">
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,120" RowSpacing="8" ColumnSpacing="10">
                   <TextBlock Text="顶针到位最短等待(秒)" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding FixtureSettleSeconds}" />
@@ -460,16 +470,16 @@
                 </Grid>
               </GroupBox>
 
-              <GroupBox Header="输入逻辑">
+              <GroupBox Header="输入逻辑" IsEnabled="{Binding !Started}">
                 <StackPanel Spacing="8">
-                  <CheckBox IsChecked="{Binding LimitInputActiveWhenOne}" Content="SQ1～SQ6：原始输入=1时视为限位有效" />
-                  <CheckBox IsChecked="{Binding MotorPresentWhenOne}" Content="IN7：原始输入=1时视为检测到电机" />
+                  <CheckBox IsChecked="{Binding LimitInputActiveWhenOne}" Content="A/B两工位：原始输入=1时视为限位有效" />
+                  <CheckBox IsChecked="{Binding MotorPresentWhenOne}" Content="IN7 / IN14：原始输入=1时视为检测到电机" />
                   <TextBlock Text="先观察右侧原始值再设置；NPN/常闭接法可能需要取消勾选。"
                              Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
               </GroupBox>
 
-              <GroupBox Header="手动调试（仅非自动流程）">
+              <GroupBox Header="A工位手动调试（OUT1～OUT3）">
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*,*" RowSpacing="8" ColumnSpacing="8">
                   <TextBlock Text="机构" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="1" Text="到工作位" FontWeight="SemiBold" />
@@ -489,6 +499,19 @@
                 </Grid>
               </GroupBox>
 
+              <GroupBox Header="B工位手动动作（OUT4～OUT6）">
+                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,*,*" RowSpacing="8" ColumnSpacing="8">
+                  <TextBlock Grid.Row="0" Text="B 顶针" VerticalAlignment="Center" />
+                  <Button Grid.Row="0" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY4_ON" Content="OUT4=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="0" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY4_OFF" Content="OUT4=0" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <TextBlock Grid.Row="1" Text="B 夹紧" VerticalAlignment="Center" />
+                  <Button Grid.Row="1" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY5_ON" Content="OUT5=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="1" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY5_OFF" Content="OUT5=0" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <TextBlock Grid.Row="2" Text="B 横移" VerticalAlignment="Center" />
+                  <Button Grid.Row="2" Grid.Column="1" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY6_ON" Content="OUT6=1" IsEnabled="{Binding ManualMotionEnabled}" />
+                  <Button Grid.Row="2" Grid.Column="2" Command="{Binding SetMotionOutputCommand}" CommandParameter="CY6_OFF" Content="OUT6=0" IsEnabled="{Binding ManualMotionEnabled}" />
+                </Grid>
+              </GroupBox>
               <Button Classes="primary" Command="{Binding ReturnAllCylindersCommand}" Content="全部按安全顺序回原位" IsEnabled="{Binding ManualMotionEnabled}" />
               <Button Command="{Binding SaveSettingsCommand}" Content="保存运动控制设置" />
             </StackPanel>
@@ -496,49 +519,40 @@
 
           <ScrollViewer Grid.Column="1">
             <StackPanel Spacing="12">
-              <GroupBox Header="数字输入原始状态（绿色=控制卡读到1）">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="24,100,*" RowSpacing="10" ColumnSpacing="8">
-                  <Border Width="14" Height="14" CornerRadius="7" Background="{Binding SensorCylinderHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Column="1" Text="IN1 / SQ1" />
-                  <TextBlock Grid.Column="2" Text="顶针气缸原位" />
-                  <Border Grid.Row="1" Width="14" Height="14" CornerRadius="7" Background="{Binding SensorCylinderWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="IN2 / SQ2" />
-                  <TextBlock Grid.Row="1" Grid.Column="2" Text="顶针气缸工作位" />
-                  <Border Grid.Row="2" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="IN3 / SQ3" />
-                  <TextBlock Grid.Row="2" Grid.Column="2" Text="供电下压气缸原位" />
-                  <Border Grid.Row="3" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="IN4 / SQ4" />
-                  <TextBlock Grid.Row="3" Grid.Column="2" Text="供电下压气缸工作位" />
-                  <Border Grid.Row="4" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideHomeInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="IN5 / SQ5" />
-                  <TextBlock Grid.Row="4" Grid.Column="2" Text="供电横移气缸原位" />
-                  <Border Grid.Row="5" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideWorkInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="IN6 / SQ6" />
-                  <TextBlock Grid.Row="5" Grid.Column="2" Text="供电横移气缸工作位" />
-                  <Border Grid.Row="6" Width="14" Height="14" CornerRadius="7" Background="{Binding MotorPresentInput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="6" Grid.Column="1" Text="IN7" />
-                  <TextBlock Grid.Row="6" Grid.Column="2" Text="对射传感器 / 电机在位" />
-                </Grid>
-              </GroupBox>
-
-              <GroupBox Header="数字输出回读（绿色=控制卡回读1）">
-                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="24,100,*" RowSpacing="10" ColumnSpacing="8">
-                  <Border Width="14" Height="14" CornerRadius="7" Background="{Binding SensorValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Column="1" Text="OUT1 / CY1" />
-                  <TextBlock Grid.Column="2" Text="顶针气缸电磁阀" />
-                  <Border Grid.Row="1" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerPressValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="OUT2 / CY2" />
-                  <TextBlock Grid.Row="1" Grid.Column="2" Text="供电下压气缸电磁阀" />
-                  <Border Grid.Row="2" Width="14" Height="14" CornerRadius="7" Background="{Binding PowerSlideValveOutput, Converter={StaticResource IoLampBrushConverter}}" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="OUT3 / CY3" />
-                  <TextBlock Grid.Row="2" Grid.Column="2" Text="供电横移气缸电磁阀" />
-                </Grid>
-              </GroupBox>
-
-              <GroupBox Header="自动流程顺序">
-                <TextBlock Text="检查电机和三个原位 → CY3供电横移到位 → CY2供电下降到位 → CY1顶针到位 → 通道1稳定检测 → 正转绿灯及升速倒计时 → 正转采集 → 等待人工切换 → 反转采集 → CY1、CY2、CY3依次回原位 → 分析输出结果"
-                           TextWrapping="Wrap" />
+              <TextBlock Text="20个IO：14路输入＋6路输出。绿色表示原始回读1，实际有效逻辑由左侧设置决定。" TextWrapping="Wrap" />
+              <ItemsControl x:Name="StationIoPanels" ItemsSource="{Binding StationPanels}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <GroupBox Header="{Binding Name}" Margin="0,0,10,0">
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="{Binding State}" TextWrapping="Wrap" Foreground="{DynamicResource BrandPrimaryBrush}" />
+                      <TextBlock Text="数字输入" FontWeight="Bold" />
+                      <ItemsControl ItemsSource="{Binding Inputs}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                          <Grid ColumnDefinitions="24,65,*" Margin="0,5">
+                            <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Raw, Converter={StaticResource IoLampBrushConverter}}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Address}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Description}" />
+                          </Grid>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="数字输出回读" FontWeight="Bold" />
+                      <ItemsControl ItemsSource="{Binding Outputs}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                          <Grid ColumnDefinitions="24,65,*" Margin="0,5">
+                            <Border Width="14" Height="14" CornerRadius="7" Background="{Binding Raw, Converter={StaticResource IoLampBrushConverter}}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Address}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Description}" />
+                          </Grid>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Text="{Binding LatestResult}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </GroupBox>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <GroupBox Header="交替流程">
+                <TextBlock Text="A→B→A严格交替；无电机时等待，不跳工位。同一工位需先取走上一件再上件。每轮：横移→夹紧→顶针→本工位通道判稳→正转采集→外部换向→反转采集→本工位复位/分析。电机启停与换向仍由外部控制。" TextWrapping="Wrap" />
               </GroupBox>
             </StackPanel>
           </ScrollViewer>
@@ -765,7 +779,7 @@
                   <TextBlock Text="型号" VerticalAlignment="Center" />
                   <ComboBox Grid.Column="1"
                             ItemsSource="{Binding MotorModelOptions}"
-                            SelectedItem="{Binding MotorModel, Mode=TwoWay}"
+                            SelectedItem="{Binding MotorModel, Mode=TwoWay}" IsEnabled="{Binding !Started}"
                             MinWidth="110" />
                   <TextBox Grid.Column="2"
                            Text="{Binding NewMotorModelOption}"
@@ -781,7 +795,7 @@
                   <ComboBox Grid.Row="1"
                             Grid.Column="1"
                             ItemsSource="{Binding MotorSeriesOptions}"
-                            SelectedItem="{Binding MotorSeries, Mode=TwoWay}"
+                            SelectedItem="{Binding MotorSeries, Mode=TwoWay}" IsEnabled="{Binding !Started}"
                             MinWidth="110" />
                   <TextBox Grid.Row="1"
                            Grid.Column="2"
@@ -800,7 +814,7 @@
                   <ComboBox Grid.Row="2"
                             Grid.Column="1"
                             ItemsSource="{Binding ProductionLineOptions}"
-                            SelectedItem="{Binding ProductionLine, Mode=TwoWay}"
+                            SelectedItem="{Binding ProductionLine, Mode=TwoWay}" IsEnabled="{Binding !Started}"
                             MinWidth="110" />
                   <TextBox Grid.Row="2"
                            Grid.Column="2"

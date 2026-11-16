@@ -8,6 +8,7 @@ using BRCDAQdemo.Avalonia.Controls;
 using BRCDAQdemo.Avalonia.Views;
 using BRCDAQdemo.Core.ViewModels;
 using BRCDAQdemo.Core;
+using BRCDAQdemo.Core.Motion;
 using ScottPlot.Plottables;
 
 if (!args.Contains("--offline")) throw new Exception("UI verification must use --offline.");
@@ -17,7 +18,7 @@ AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont()
 
 static async void Run()
 {
-    string output = Path.Combine(Environment.CurrentDirectory, "build", "waveform_v65", "ui");
+    string output = Path.Combine(Environment.CurrentDirectory, "build", "dual_station_debug", "ui");
     Directory.CreateDirectory(output);
     var report = new List<string>();
     void Check(bool value, string message)
@@ -33,6 +34,16 @@ static async void Run()
         var forward = window.FindControl<AvaPlot>("WavePlot")!;
         var reverse = window.FindControl<AvaPlot>("ReverseWavePlot")!;
         var vm = (ScopeWindowViewModel)window.DataContext!;
+        var firstStation = window.FindControl<ComboBox>("FirstStationComboBox")!;
+        var alternate = window.FindControl<CheckBox>("ContinuousAlternatingCheckBox")!;
+        Check(vm.StationA.Inputs.Count == 7 && vm.StationB.Inputs.Count == 7 && vm.StationA.Outputs.Count + vm.StationB.Outputs.Count == 6, "20 IO indicators split into two fixed stations");
+        firstStation.SelectedItem = "B";
+        Check(vm.FirstStation == "B", "first station selector updates the VM");
+        alternate.IsChecked = false;
+        Check(!vm.ContinuousAlternating, "single-cycle mode is selectable");
+        vm.Started = true;
+        Check(!firstStation.IsEnabled && !alternate.IsEnabled, "station/order options are frozen during testing");
+        vm.Started = false; firstStation.SelectedItem = "A"; alternate.IsChecked = true;
         vm.StatusMessage = "采集、复位和分析完成";
         vm.NgZeroMissInferenceResultText = "NG";
         vm.NgZeroMissInferenceScoreText = "2.3919";
@@ -88,6 +99,20 @@ static async void Run()
         await window.ClearWaveformsAsync();
         Check(forward.Plot.PlottableList.Count == 0 && reverse.Plot.PlottableList.Count == 0, "next capture clears both frozen traces");
         await Snapshot("cleared", 1360, 720);
+        vm.StationA.State = "已完成，请取走电机后换件";
+        vm.StationB.State = "等待电机在位 IN14";
+        vm.StationA.CompletedCount = 1;
+        vm.StationA.LatestResult = "合成界面数据：异常指数 NG；突变异音 OK";
+        vm.StationB.Inputs[6].Raw = true;
+        vm.StationA.Outputs[1].Raw = true;
+        var tabs=window.FindControl<TabControl>("MainTabs")!;
+        tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>Equals(t.Header,"运动控制"));
+        await Task.Delay(300);
+        Check(window.FindControl<ItemsControl>("StationIoPanels")!.Items.Count == 2, "motion page binds both A and B IO panels");
+        await Snapshot("motion_1600",1600,900);
+        await Snapshot("motion_1360",1360,720);
+        tabs.SelectedIndex=0;
+        await Snapshot("dashboard_1600",1600,900);
         report.Add("ALL CHECKS PASSED");
         File.WriteAllLines(Path.Combine(output, "checks.txt"), report);
         vm.Dispose();

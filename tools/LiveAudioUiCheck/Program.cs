@@ -28,7 +28,7 @@ static async void Run()
         var desktop = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         var window = (ScopeWindow)desktop.MainWindow!;
         var vm = (ScopeWindowViewModel)window.DataContext!;
-        var checkbox = window.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "采集时实时听音（ch1）"));
+        var checkbox = window.FindControl<CheckBox>("LiveListeningCheckBox")!;
         var volume = window.GetVisualDescendants().OfType<Slider>().Single();
         Check(checkbox.IsChecked == true && volume.Value == 30, "listening defaults on with 30% volume");
         checkbox.IsChecked = false;

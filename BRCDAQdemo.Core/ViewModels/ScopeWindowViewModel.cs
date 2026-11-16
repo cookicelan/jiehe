@@ -1,4 +1,4 @@
-﻿using BRCDAQdemo.Core.Lib;
+using BRCDAQdemo.Core.Lib;
 using BRCDAQdemo.Core.Motion;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -79,6 +79,8 @@ namespace BRCDAQdemo.Core.ViewModels
         public string MotionControllerIp { get; set; } = "192.168.0.11";
         public int FixtureSettleSeconds { get; set; } = 1;
         public int CylinderTimeoutSeconds { get; set; } = 5;
+        public bool ContinuousAlternating { get; set; } = true;
+        public string FirstStation { get; set; } = "A";
         public bool LimitInputActiveWhenOne { get; set; } = true;
         public bool MotorPresentWhenOne { get; set; } = true;
         public string TrainingDataFolder { get; set; } = string.Empty;
@@ -196,7 +198,7 @@ namespace BRCDAQdemo.Core.ViewModels
         }
 
         public string Title => (Device == null ? "电机采集程序" : "电机采集程序 - " + Device.ModuleInfo.ProductName)
-            + " [V69 稳定算法对照版·实时听音]"
+            + " [V70 Debug · A/B双工位20IO·实时听音]"
             + (!ImpactDetectionPolicy.Enabled ? " [突变异音已停用·对照版]" : "")
             + (AcquisitionDiagnostics.Enabled ? " [采集诊断已启用]" : "");
         public bool IsConnected => Device != null;
@@ -205,7 +207,7 @@ namespace BRCDAQdemo.Core.ViewModels
         public bool StartButtonEnabled => Device != null && !Started && !TrainingBusy;
         public bool StopButtonEnabled => Started;
         public string MotionConnectionText => MotionConnected ? "运动控制卡已连接：" + MotionControllerIp : "运动控制卡未连接";
-        public bool ManualMotionEnabled => MotionConnected && LiveMotionEnabled && !Started;
+        public bool ManualMotionEnabled => MotionConnected && LiveMotionEnabled && !Started && !MotionActionBusy;
         public bool CanEditCapturedFiles => HasCapturedFiles && !Started && !InferenceBusy;
         public bool CanStartTraining => !TrainingBusy && !Started && !InferenceBusy;
         public bool CanCancelTraining => TrainingBusy;
@@ -699,6 +701,8 @@ namespace BRCDAQdemo.Core.ViewModels
         public partial class ChannelProperty : ObservableObject
         {
             public int Id { get; set; }
+            public int SourceChannelId { get; set; }
+            public string StationName { get; set; } = string.Empty;
 
             [ObservableProperty]
             private bool isEnabled;
@@ -1375,6 +1379,7 @@ namespace BRCDAQdemo.Core.ViewModels
             string[] files = Directory
                 .EnumerateFiles(dataFolder, "*", SearchOption.AllDirectories)
                 .Where(path => string.Equals(Path.GetExtension(path), ".tdms", StringComparison.OrdinalIgnoreCase))
+                .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains("模型输入"))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -1477,7 +1482,8 @@ namespace BRCDAQdemo.Core.ViewModels
             string timestamp = ExtractFileTimestamp(filePath);
             string binaryLabel = ExtractOriginalLabelFromFileName(filePath);
             if (!string.IsNullOrWhiteSpace(timestamp))
-                return (string.IsNullOrWhiteSpace(binaryLabel) ? "UNKNOWN" : binaryLabel) + "_TS_" + timestamp;
+                return (string.IsNullOrWhiteSpace(binaryLabel) ? "UNKNOWN" : binaryLabel)
+                    + (Regex.Match(Path.GetFileName(filePath), @"_[AB]工位_").Value) + "_TS_" + timestamp;
 
             string stem = Path.GetFileNameWithoutExtension(filePath) ?? string.Empty;
             stem = Regex.Replace(stem, "(正转|正传|反转)", string.Empty);
@@ -1493,6 +1499,8 @@ namespace BRCDAQdemo.Core.ViewModels
 
             string label = ExtractOriginalTrainingLabel(forwardPath, reversePath);
             string name = string.IsNullOrWhiteSpace(timestamp) ? pairKey : (string.IsNullOrWhiteSpace(label) ? timestamp : label + "_" + timestamp);
+            Match station = Regex.Match(Path.GetFileName(forwardPath), @"_([AB]工位)_");
+            if (station.Success) name = station.Groups[1].Value + "_" + name;
             if (pairCount > 1)
                 name += "_" + (index + 1).ToString(CultureInfo.InvariantCulture);
             return name;
@@ -1786,6 +1794,12 @@ namespace BRCDAQdemo.Core.ViewModels
                 case "CY2_OFF": output = MotionIoMap.PowerPressValve; enabled = false; name = "CY2供电下压气缸回原位"; break;
                 case "CY3_ON": output = MotionIoMap.PowerSlideValve; enabled = true; name = "CY3供电横移气缸到工作位"; break;
                 case "CY3_OFF": output = MotionIoMap.PowerSlideValve; enabled = false; name = "CY3供电横移气缸回原位"; break;
+                case "CY4_ON": output = 4; enabled = true; name = "B工位顶针伸出"; break;
+                case "CY4_OFF": output = 4; enabled = false; name = "B工位顶针退回"; break;
+                case "CY5_ON": output = 5; enabled = true; name = "B工位夹紧"; break;
+                case "CY5_OFF": output = 5; enabled = false; name = "B工位松开"; break;
+                case "CY6_ON": output = 6; enabled = true; name = "B工位横移进入"; break;
+                case "CY6_OFF": output = 6; enabled = false; name = "B工位横移退出"; break;
                 default:
                     AddLog("未知的手动运动命令：" + action);
                     return;
@@ -1793,6 +1807,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
             try
             {
+                MotionActionBusy = true;
                 await Task.Run(() => _motionController.WriteOutput(output, enabled));
                 AddLog("手动动作：" + name + "，OUT" + output + "=" + (enabled ? "1" : "0"));
                 await RefreshMotionSnapshotAsync(CancellationToken.None);
@@ -1802,6 +1817,7 @@ namespace BRCDAQdemo.Core.ViewModels
                 MotionStatusText = "手动动作失败";
                 AddLog("手动动作失败：" + FormatMotionException(ex));
             }
+            finally { MotionActionBusy = false; }
         }
 
         [RelayCommand]
@@ -1813,164 +1829,16 @@ namespace BRCDAQdemo.Core.ViewModels
                 return;
             }
 
-            await RetractAllCylindersAsync(CancellationToken.None, false);
-        }
-
-        [RelayCommand]
-        private async Task StartAsync()
-        {
-            if (Device == null || Renderer == null || FileWriter == null)
-            {
-                StatusMessage = "采集卡已断联";
-                AddLog("无法开始采集：采集卡未连接。");
-                return;
-            }
-
-            var activeChannels = ChannelProperties.Where(c => c.IsEnabled).ToList();
-            if (activeChannels.Count == 0)
-            {
-                AddLog("请至少启用一个采集通道。");
-                return;
-            }
-
-            if (AcquisitionSeconds != NormalizedSpectrogramDurationSeconds)
-            {
-                StatusMessage = "单方向采集时长必须固定为3秒";
-                AddLog("无法开始采集：突变异音检测要求单方向数据为3秒。请恢复采集时长后重试。");
-                return;
-            }
-
-            if (!MotionConnected || _motionController == null)
-            {
-                StatusMessage = "运动控制卡未连接";
-                AddLog("无法开始自动测试：运动控制卡未连接。");
-                return;
-            }
-
-            if (!LiveMotionEnabled)
-            {
-                StatusMessage = "真实输出未授权";
-                AddLog("无法开始自动测试：请先确认现场安全，再勾选“允许真实输出”。");
-                return;
-            }
-
-            _startCts = new CancellationTokenSource();
-            AcquisitionDiagnostics.Event("test.begin", "device=" + Device.ModuleInfo.DeviceId
-                + "; interface=" + Device.ModuleInfo.InterfaceType + "; sample_rate=" + SelectedSampleRate
-                + "; batch_points=" + PointCount + "; acquisition_seconds=" + AcquisitionSeconds);
-            _audioPlayback.Stop();
-            Started = true;
-            ForwardLampOn = false;
-            ReverseLampOn = false;
-            AcquisitionAlarmText = string.Empty;
-            Task<bool> returnHomeTask = null;
-            bool fixtureReturnCompleted = false;
-            bool fixtureReturnedHome = false;
-
+            MotionActionBusy = true;
             try
             {
-                _currentCaptureFolder = GetDatedSaveFolder();
-                Directory.CreateDirectory(_currentCaptureFolder);
-                AddLog("本次采集保存目录：" + _currentCaptureFolder);
-                SaveSettingsToDisk(CreateSettingsSnapshot());
-                ResetInferenceResult();
-                ResetDetrResults();
-                if (Renderer is IDirectionalWaveformRenderer waveformRenderer)
-                    await waveformRenderer.ClearWaveformsAsync();
-                ResetCapturedFileEditor();
-                _currentCaptureTimestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string captureIdentifier = BuildMotorIdentifier();
-                string captureLabel = BuildFileLabel();
-                AddLog("本次文件命名标识：" + captureIdentifier + "，标签：" + captureLabel + "，时间戳：" + _currentCaptureTimestamp);
-
-                await ValidateAutomaticStartAsync(_startCts.Token);
-                await MoveFixtureToWorkAsync(_startCts.Token);
-
-                ConfigureDevice();
-
-                if (FixtureSettleSeconds > 0)
-                    await CountDownAsync(FixtureSettleSeconds, "顶针到位，等待传感器建立", _startCts.Token);
-
-                await WaitForSensorStableAsync(_startCts.Token);
-                ForwardLampOn = true;
-                StatusMessage = "传感器已稳定，正转绿灯已亮，请按下通电按钮";
-                AddLog("传感器稳定判定通过，正转绿灯已亮。等待人工通电及电机升速。");
-                if (MotorSpinupDelaySeconds > 0)
-                    await CountDownAsync(MotorSpinupDelaySeconds, "正转绿灯已亮，请通电并等待电机达到匀速", _startCts.Token);
-
-                CaptureDirectionResult forwardCapture = await CaptureDirectionAsync(MotorDirection.Forward, _startCts.Token);
-                string forwardTdms = forwardCapture.FilePath;
-                LastForwardFilePath = forwardTdms;
-                HasCapturedFiles = true;
-
-                ForwardLampOn = false;
-                if (ReverseIntervalSeconds > 0)
-                    await CountDownAsync(ReverseIntervalSeconds, "等待切换反转", _startCts.Token);
-
-                CaptureDirectionResult reverseCapture = await CaptureDirectionAsync(MotorDirection.Reverse, _startCts.Token);
-                string reverseTdms = reverseCapture.FilePath;
-
-                LastReverseFilePath = reverseTdms;
-                HasCapturedFiles = true;
-
-                SafeStopDevice();
-                ForwardLampOn = false;
-                ReverseLampOn = false;
-                AddLog("正转和反转数据采集完成，立即开始气缸复位；模型推理同步进行。");
-                returnHomeTask = RetractAllCylindersAsync(CancellationToken.None, false);
-
-                await AnalyzeCapturedPairAsync(forwardCapture, reverseCapture, _startCts.Token);
-
-                fixtureReturnedHome = await returnHomeTask;
-                fixtureReturnCompleted = true;
-                StatusMessage = fixtureReturnedHome ? "采集、复位和分析完成" : "采集和分析完成，但复位未完全确认";
-                AddLog("正转和反转采集及分析完成。");
-            }
-            catch (OperationCanceledException)
-            {
-                StatusMessage = "采集已停止";
-                AddLog("采集已手动停止。");
-            }
-            catch (Exception ex)
-            {
-                AcquisitionAlarmText = "自动测试异常：" + ex.Message;
-                StatusMessage = AcquisitionAlarmText;
-                AddLog("自动测试异常详情：" + ex);
-            }
-            finally
-            {
-                try
+                foreach (TestStation station in new[] { TestStation.A, TestStation.B })
                 {
-                    SafeStopDevice();
-                    if (!fixtureReturnCompleted)
-                    {
-                        fixtureReturnedHome = returnHomeTask != null
-                            ? await returnHomeTask
-                            : await RetractAllCylindersAsync(CancellationToken.None, false);
-                    }
-
-                    if (!fixtureReturnedHome && string.IsNullOrWhiteSpace(AcquisitionAlarmText))
-                    {
-                        AcquisitionAlarmText = "复位异常：至少一个气缸未确认回到原位，请查看运动控制状态和日志。";
-                        StatusMessage = AcquisitionAlarmText;
-                    }
-                }
-                catch (Exception cleanupEx)
-                {
-                    AcquisitionAlarmText = "自动测试收尾异常：" + cleanupEx.Message;
-                    StatusMessage = AcquisitionAlarmText;
-                    AddLog("自动测试收尾异常详情：" + cleanupEx);
-                }
-                finally
-                {
-                    ForwardLampOn = false;
-                    ReverseLampOn = false;
-                    Started = false;
-                    AcquisitionDiagnostics.Event("test.end", "alarm=" + AcquisitionAlarmText);
-                    _currentCaptureTimestamp = null;
-                    _currentCaptureFolder = null;
+                    _cycleStation = station;
+                    if (!await RetractAllCylindersAsync(CancellationToken.None, false)) break;
                 }
             }
+            finally { MotionActionBusy = false; }
         }
 
         [RelayCommand]
@@ -2033,174 +1901,46 @@ namespace BRCDAQdemo.Core.ViewModels
             SensorValveOutput = snapshot.SensorValve;
             PowerPressValveOutput = snapshot.PowerPressValve;
             PowerSlideValveOutput = snapshot.PowerSlideValve;
+            ApplyDualStationSnapshot(snapshot);
             MotionIoUpdatedText = snapshot.Timestamp.ToString("HH:mm:ss.fff");
         }
 
-        private async Task ValidateAutomaticStartAsync(CancellationToken cancellationToken)
+        private async Task ValidateAutomaticStartAsync(CancellationToken token)
         {
-            MotionIoSnapshot snapshot = await RefreshMotionSnapshotAsync(cancellationToken);
-            ValidateNoContradictoryLimits(snapshot);
-
-            if (!IsMotorPresent(snapshot.MotorPresent))
-                throw new InvalidOperationException("IN7未检测到电机，自动测试已拒绝启动。");
-
-            var notHome = new List<string>();
-            if (!IsLimitActive(snapshot.SensorCylinderHome)) notHome.Add("顶针气缸(SQ1/IN1)");
-            if (!IsLimitActive(snapshot.PowerPressHome)) notHome.Add("供电下压气缸(SQ3/IN3)");
-            if (!IsLimitActive(snapshot.PowerSlideHome)) notHome.Add("供电横移气缸(SQ5/IN5)");
-            if (notHome.Count > 0)
-                throw new InvalidOperationException("以下机构不在原位：" + string.Join("、", notHome));
-
-            MotionStatusText = "启动条件满足";
-            AddLog("自动测试启动条件检查通过：电机在位，三个气缸均在原位。");
+            var snapshot = await RefreshMotionSnapshotAsync(token);
+            CreateMotionSequence(_cycleStation).Validate(snapshot.For(_cycleStation), requireHome: true);
         }
 
-        private async Task MoveFixtureToWorkAsync(CancellationToken cancellationToken)
+        private Task MoveFixtureToWorkAsync(CancellationToken token)
+            => CreateMotionSequence(_cycleStation).MoveToWorkAsync(token);
+
+        private async Task EnsureFixtureAtWorkAsync(CancellationToken token)
         {
-            await EnsureMotorPresentAsync(cancellationToken);
-            await SetOutputAndWaitAsync(MotionIoMap.PowerSlideValve, true, MotionIoMap.PowerSlideWork, "供电横移气缸工作位(SQ6/IN6)", cancellationToken);
-
-            await EnsureMotorPresentAsync(cancellationToken);
-            await SetOutputAndWaitAsync(MotionIoMap.PowerPressValve, true, MotionIoMap.PowerPressWork, "供电下压气缸工作位(SQ4/IN4)", cancellationToken);
-
-            await EnsureMotorPresentAsync(cancellationToken);
-            await SetOutputAndWaitAsync(MotionIoMap.SensorValve, true, MotionIoMap.SensorCylinderWork, "顶针气缸工作位(SQ2/IN2)", cancellationToken);
-
-            MotionStatusText = "夹具已到工作位";
+            var snapshot = await RefreshMotionSnapshotAsync(token);
+            CreateMotionSequence(_cycleStation).Validate(snapshot.For(_cycleStation), requireWork: true);
         }
 
-        private async Task SetOutputAndWaitAsync(int output, bool enabled, int targetInput, string targetName, CancellationToken cancellationToken)
+        private async Task<bool> RetractAllCylindersAsync(CancellationToken token, bool throwOnFailure)
         {
-            IMotionController controller = _motionController;
-            if (controller == null)
-                throw new InvalidOperationException("运动控制卡未连接。");
-
-            MotionStatusText = "动作中：" + targetName;
-            await Task.Run(() => controller.WriteOutput(output, enabled), cancellationToken);
-            AddLog("OUT" + output + "=" + (enabled ? "1" : "0") + "，等待" + targetName);
-            await WaitForLimitInputAsync(targetInput, targetName, cancellationToken);
-            MotionIoSnapshot snapshot = await RefreshMotionSnapshotAsync(cancellationToken);
-            ValidateNoContradictoryLimits(snapshot);
-            AddLog(targetName + "已确认。");
-        }
-
-        private async Task WaitForLimitInputAsync(int input, string targetName, CancellationToken cancellationToken)
-        {
-            IMotionController controller = _motionController;
-            if (controller == null)
-                throw new InvalidOperationException("运动控制卡未连接。");
-
-            var timeout = TimeSpan.FromSeconds(Math.Max(1, CylinderTimeoutSeconds));
-            var stopwatch = Stopwatch.StartNew();
-            while (stopwatch.Elapsed < timeout)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                bool rawValue = await Task.Run(() => controller.ReadInput(input), cancellationToken);
-                if (IsLimitActive(rawValue))
-                    return;
-                await Task.Delay(50, cancellationToken);
-            }
-
-            throw new TimeoutException(targetName + "在" + Math.Max(1, CylinderTimeoutSeconds) + "秒内未到位。");
-        }
-
-        private async Task EnsureMotorPresentAsync(CancellationToken cancellationToken)
-        {
-            IMotionController controller = _motionController;
-            if (controller == null)
-                throw new InvalidOperationException("运动控制卡未连接。");
-
-            bool rawValue = await Task.Run(() => controller.ReadInput(MotionIoMap.MotorPresent), cancellationToken);
-            if (!IsMotorPresent(rawValue))
-                throw new InvalidOperationException("测试过程中IN7失去电机在位信号，流程已停止。");
-        }
-
-        private async Task EnsureFixtureAtWorkAsync(CancellationToken cancellationToken)
-        {
-            MotionIoSnapshot snapshot = await RefreshMotionSnapshotAsync(cancellationToken);
-            ValidateNoContradictoryLimits(snapshot);
-            if (!IsMotorPresent(snapshot.MotorPresent))
-                throw new InvalidOperationException("测试过程中IN7失去电机在位信号，流程已停止。");
-
-            var notAtWork = new List<string>();
-            if (!IsLimitActive(snapshot.SensorCylinderWork)) notAtWork.Add("SQ2/IN2");
-            if (!IsLimitActive(snapshot.PowerPressWork)) notAtWork.Add("SQ4/IN4");
-            if (!IsLimitActive(snapshot.PowerSlideWork)) notAtWork.Add("SQ6/IN6");
-            if (notAtWork.Count > 0)
-                throw new InvalidOperationException("测试过程中机构离开工作位：" + string.Join("、", notAtWork));
-        }
-
-        private async Task<bool> RetractAllCylindersAsync(CancellationToken cancellationToken, bool throwOnFailure)
-        {
-            IMotionController controller = _motionController;
-            if (controller == null || !MotionConnected)
-                return false;
-
-            MotionStatusText = "气缸回原位中";
-            var failures = new List<string>();
-            await RetractOneAsync(controller, MotionIoMap.SensorValve, MotionIoMap.SensorCylinderHome, "顶针气缸(SQ1/IN1)", failures, cancellationToken);
-            await RetractOneAsync(controller, MotionIoMap.PowerPressValve, MotionIoMap.PowerPressHome, "供电下压气缸(SQ3/IN3)", failures, cancellationToken);
-            await RetractOneAsync(controller, MotionIoMap.PowerSlideValve, MotionIoMap.PowerSlideHome, "供电横移气缸(SQ5/IN5)", failures, cancellationToken);
-
+            if (_motionController == null || !MotionConnected) return false;
             try
             {
-                await RefreshMotionSnapshotAsync(CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                failures.Add("刷新I/O状态失败：" + FormatMotionException(ex));
-            }
-
-            if (failures.Count == 0)
-            {
-                MotionStatusText = "所有气缸已回原位";
-                AddLog("所有气缸已按顶针→下压→横移的顺序回原位。");
+                await CreateMotionSequence(_cycleStation).ReturnHomeAsync(token);
+                await RefreshMotionSnapshotAsync(token);
+                MotionStatusText = _cycleStation + "工位已确认回原位";
                 return true;
             }
-
-            MotionStatusText = "回原位未完全确认";
-            foreach (string failure in failures)
-                AddLog("回原位警告：" + failure);
-
-            AcquisitionAlarmText = "复位异常：" + string.Join("；", failures);
-            if (throwOnFailure)
-                throw new InvalidOperationException(string.Join("；", failures));
-            return false;
-        }
-
-        private async Task RetractOneAsync(IMotionController controller, int output, int homeInput, string name, List<string> failures, CancellationToken cancellationToken)
-        {
-            try
-            {
-                await Task.Run(() => controller.WriteOutput(output, false), cancellationToken);
-                AddLog("OUT" + output + "=0，等待" + name + "回原位。");
-                await WaitForLimitInputAsync(homeInput, name + "原位", cancellationToken);
-            }
             catch (Exception ex)
             {
-                failures.Add(name + "：" + FormatMotionException(ex));
+                AcquisitionAlarmText = _cycleStation + "工位复位异常：" + ex.Message;
+                MotionStatusText = AcquisitionAlarmText; AddLog(AcquisitionAlarmText);
+                if (throwOnFailure) throw;
+                return false;
             }
         }
 
-        private bool IsLimitActive(bool rawValue)
-        {
-            return LimitInputActiveWhenOne ? rawValue : !rawValue;
-        }
-
-        private bool IsMotorPresent(bool rawValue)
-        {
-            return MotorPresentWhenOne ? rawValue : !rawValue;
-        }
-
-        private void ValidateNoContradictoryLimits(MotionIoSnapshot snapshot)
-        {
-            var conflicts = new List<string>();
-            if (IsLimitActive(snapshot.SensorCylinderHome) && IsLimitActive(snapshot.SensorCylinderWork)) conflicts.Add("顶针气缸SQ1与SQ2");
-            if (IsLimitActive(snapshot.PowerPressHome) && IsLimitActive(snapshot.PowerPressWork)) conflicts.Add("供电下压气缸SQ3与SQ4");
-            if (IsLimitActive(snapshot.PowerSlideHome) && IsLimitActive(snapshot.PowerSlideWork)) conflicts.Add("供电横移气缸SQ5与SQ6");
-            if (conflicts.Count > 0)
-                throw new InvalidOperationException("限位信号冲突（原位和工作位同时有效）：" + string.Join("、", conflicts));
-        }
+        private bool IsLimitActive(bool rawValue) => LimitInputActiveWhenOne ? rawValue : !rawValue;
+        private bool IsMotorPresent(bool rawValue) => MotorPresentWhenOne ? rawValue : !rawValue;
 
         private void DisconnectMotionControllerInternal(bool addLog)
         {
@@ -2214,14 +1954,11 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 try
                 {
-                    controller.WriteOutput(MotionIoMap.PowerPressValve, false);
-                    controller.WriteOutput(MotionIoMap.PowerSlideValve, false);
-                    controller.WriteOutput(MotionIoMap.SensorValve, false);
-                }
-                catch (Exception ex)
-                {
-                    if (addLog)
-                        AddLog("断开前关闭运动输出失败：" + FormatMotionException(ex));
+                    foreach (int output in new[] { 1, 4, 2, 5, 3, 6 })
+                    {
+                        try { controller.WriteOutput(output, false); }
+                        catch (Exception ex) { AddLog("断开前关闭OUT" + output + "失败：" + FormatMotionException(ex)); }
+                    }
                 }
                 finally
                 {
@@ -2234,7 +1971,7 @@ namespace BRCDAQdemo.Core.ViewModels
             MotionIoUpdatedText = "--";
             MotionStatusText = "运动控制卡未连接";
             if (addLog)
-                AddLog("运动控制卡已断开，OUT1～OUT3已尝试关闭。");
+                AddLog("运动控制卡已断开，OUT1～OUT6已逐路尝试关闭。");
         }
 
         private static string FormatMotionException(Exception ex)
@@ -2330,7 +2067,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
             try
             {
-                File.Move(filePath, newPath);
+                StationCaptureWriter.MoveWithAnalysisInput(filePath, newPath);
                 AddLog(directionText + "文件已重命名：" + newPath);
                 return newPath;
             }
@@ -2413,8 +2150,8 @@ namespace BRCDAQdemo.Core.ViewModels
                 ChannelProperties.Add(new ChannelProperty
                 {
                     Id = channelId,
-                    IsEnabled = saved == null ? channelId == 1 : saved.IsEnabled,
-                    ShowSignal = saved == null ? channelId == 1 : saved.ShowSignal,
+                    IsEnabled = channelId == 1 || channelId == 2 || (saved != null && saved.IsEnabled),
+                    ShowSignal = saved == null ? channelId <= 2 : saved.ShowSignal,
                     SensitivityMvPerUnit = saved == null ? 100 : saved.SensitivityMvPerUnit,
                     SelectedCoupling = SelectDefaultCoupling(device, saved),
                     SelectedCurrent = SelectDefaultCurrent(device, saved)
@@ -2465,10 +2202,10 @@ namespace BRCDAQdemo.Core.ViewModels
         {
             await EnsureFixtureAtWorkAsync(cancellationToken);
 
-            var activeChannels = ChannelProperties.Where(c => c.IsEnabled).ToList();
-            int channelOneBufferIndex = activeChannels.FindIndex(c => c.Id == 1);
+            var activeChannels = ChannelProperties.Where(c => c.IsEnabled && c.Id == ActiveMap.Channel).ToList();
+            int channelOneBufferIndex = activeChannels.FindIndex(c => c.Id == ActiveMap.Channel);
             if (channelOneBufferIndex < 0)
-                throw new InvalidOperationException("传感器稳定检测需要启用通道1。");
+                throw new InvalidOperationException("当前工位传感器通道未启用。");
 
             int allChannelCount = Device.ModuleInfo.ChannelCount;
             int pointsPerSubWindow = Math.Max(1, (int)Math.Round(SelectedSampleRate * SensorStabilityDetector.WindowSeconds));
@@ -2508,7 +2245,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
                         List<double> channelOne = channelBuffers[channelOneBufferIndex];
                         bool stable = detector.Evaluate(channelOne.ToArray(), pointsPerSubWindow, SelectedSampleRate);
-                        string metrics = "ch1中位数 " + FormatSignedMetric(detector.LatestMedian)
+                        string metrics = "CH" + ActiveMap.Channel + "中位数 " + FormatSignedMetric(detector.LatestMedian)
                             + " g，最大相邻斜率 " + FormatSignedMetric(detector.MaxSlope)
                             + " g/s，最大窗RMS " + FormatSignedMetric(detector.MaxRms) + " g";
                         StatusMessage = "传感器稳定检测中：" + metrics;
@@ -2551,7 +2288,7 @@ namespace BRCDAQdemo.Core.ViewModels
             AddLog(directionText + "采集开始。");
             AddLog("波形显示：" + (RealTimeWaveformEnabled ? "实时，1秒/帧" : "仅采集后显示") + "，每通道最多2048点峰值包络。");
 
-            var activeChannels = ChannelProperties.Where(c => c.IsEnabled).ToList();
+            var activeChannels = ChannelProperties.Where(c => c.IsEnabled && c.Id == ActiveMap.Channel).ToList();
             var channelBuffers = activeChannels.Select(_ => new List<double>()).ToList();
             int allChannelCount = Device.ModuleInfo.ChannelCount;
             int targetPointCountPerChannel = Math.Max(1, (int)Math.Round(SelectedSampleRate * Math.Max(1, AcquisitionSeconds)));
@@ -2564,7 +2301,7 @@ namespace BRCDAQdemo.Core.ViewModels
             CancellationTokenRegistration audioCancellation = default;
             try
             {
-                if (LiveListeningEnabled && activeChannels.Any(c => c.Id == 1))
+                if (LiveListeningEnabled && activeChannels.Any(c => c.Id == ActiveMap.Channel))
                 {
                     try
                     {
@@ -2573,8 +2310,8 @@ namespace BRCDAQdemo.Core.ViewModels
                         _liveAudio = liveAudio;
                         liveAudio.Volume = LiveListeningVolume / 100.0;
                         audioCancellation = cancellationToken.Register(() => { _ = liveAudio.StopAsync(); });
-                        LiveListeningStatus = directionText + "监听中 · ch1";
-                        AddLog("实时听音启动：" + directionText + "，ch1，系统默认音频输出，采样率=" + SelectedSampleRate);
+                        LiveListeningStatus = directionText + "监听中 · " + _cycleStation + " / CH" + ActiveMap.Channel;
+                        AddLog("实时听音启动：" + directionText + "，CH" + ActiveMap.Channel + "，系统默认音频输出，采样率=" + SelectedSampleRate);
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex)
@@ -2584,7 +2321,7 @@ namespace BRCDAQdemo.Core.ViewModels
                     }
                 }
                 else
-                    LiveListeningStatus = LiveListeningEnabled ? "ch1未启用（静音）" : "听音已关闭";
+                    LiveListeningStatus = LiveListeningEnabled ? "当前工位通道未启用（静音）" : "听音已关闭";
 
                 cancellationToken.ThrowIfCancellationRequested();
                 using (AcquisitionDiagnostics.Measure("sdk.start", "stage=" + direction))
@@ -2608,9 +2345,9 @@ namespace BRCDAQdemo.Core.ViewModels
 
                         if (liveAudio != null)
                         {
-                            // Tee only this new ch1 block. No second SDK read and no accumulated-buffer copy.
-                            var ch1 = activeChannels.First(c => c.Id == 1);
-                            liveAudio.Append(buffer.Span.Slice(0, currentReadPointCountPerChannel), ch1.SensitivityMvPerUnit);
+                            // Route the selected physical channel only; never play the idle station.
+                            var ch1 = activeChannels.First(c => c.Id == ActiveMap.Channel);
+                            liveAudio.Append(StationCaptureWriter.PhysicalBlock(buffer, ActiveMap.Channel, allChannelCount).Span, ch1.SensitivityMvPerUnit);
                             if (liveAudio.Error != null) LiveListeningStatus = "听音中断：" + liveAudio.Error;
                         }
 
@@ -2658,10 +2395,11 @@ namespace BRCDAQdemo.Core.ViewModels
 
             string filePath = BuildFilePath(direction);
             var arrays = channelBuffers.Select(b => b.ToArray()).ToList();
-            int channelOneIndex = activeChannels.FindIndex(channel => channel.Id == 1);
+            int channelOneIndex = activeChannels.FindIndex(channel => channel.Id == ActiveMap.Channel);
             CaptureQualityResult quality = EvaluateCaptureQuality(direction, arrays, SelectedSampleRate);
             using (AcquisitionDiagnostics.Measure("capture.save", "stage=" + direction))
-                await FileWriter.WriteAsync(filePath, direction, BuildMotorIdentifier(), SelectedSampleRate, activeChannels, arrays, cancellationToken);
+                await Task.Run(() => StationCaptureWriter.WriteAsync(FileWriter, filePath, direction, BuildMotorIdentifier(),
+                    SelectedSampleRate, _cycleStation, activeChannels.Single(), arrays.Single(), cancellationToken), cancellationToken);
             await Renderer.Render(new AcquisitionBlock(activeChannels, BuildRenderBuffer(arrays), SelectedSampleRate, true, direction));
             AddLog(directionText + "数据已保存：" + filePath);
             if (quality.Passed)
@@ -2691,8 +2429,8 @@ namespace BRCDAQdemo.Core.ViewModels
             if (channelData == null || channelData.Count == 0 || channelData[0] == null)
             {
                 result.Passed = false;
-                result.Message = "未采集：没有可用的 ch1 数据";
-                result.DisplayReason = "无通道1数据";
+                result.Message = "未采集：没有可用的当前工位数据";
+                result.DisplayReason = "无当前工位通道数据";
                 return result;
             }
 
@@ -2702,7 +2440,7 @@ namespace BRCDAQdemo.Core.ViewModels
             if (values.Length < minPointCount)
             {
                 result.Passed = false;
-                result.Message = "未采集或样本太少：ch1有效点数 " + values.Length.ToString(CultureInfo.InvariantCulture)
+                result.Message = "未采集或样本太少：当前工位有效点数 " + values.Length.ToString(CultureInfo.InvariantCulture)
                     + "，要求至少 " + minPointCount.ToString(CultureInfo.InvariantCulture);
                 result.DisplayReason = "有效数据不足";
                 return result;
@@ -3497,6 +3235,8 @@ namespace BRCDAQdemo.Core.ViewModels
             CancellationToken cancellationToken,
             string modelFile = null)
         {
+            forwardTdms = StationCaptureWriter.AnalysisInput(forwardTdms);
+            reverseTdms = StationCaptureWriter.AnalysisInput(reverseTdms);
             var runResult = new InferenceRunResult { ScriptFileName = modelKey };
 
             try
@@ -4397,7 +4137,7 @@ namespace BRCDAQdemo.Core.ViewModels
             string safeName = SanitizeFileName(BuildMotorIdentifier());
             string label = SanitizeFileName(BuildFileLabel());
             string timestamp = string.IsNullOrWhiteSpace(_currentCaptureTimestamp) ? DateTime.Now.ToString("yyyyMMdd_HHmmss") : _currentCaptureTimestamp;
-            return Path.Combine(GetCurrentCaptureFolder(), label + "_" + safeName + "_" + timestamp + "_" + suffix + ".tdms");
+            return Path.Combine(GetCurrentCaptureFolder(), label + "_" + safeName + "_" + _cycleStation + "工位_" + timestamp + "_" + suffix + ".tdms");
         }
 
         private string GetCurrentCaptureFolder()
@@ -4426,7 +4166,7 @@ namespace BRCDAQdemo.Core.ViewModels
         }
         private string BuildPairDataName(string forwardTdms, string reverseTdms)
         {
-            string safeName = SanitizeFileName(BuildMotorIdentifier());
+            string safeName = SanitizeFileName(BuildMotorIdentifier()) + (Started ? "_" + _cycleStation + "工位" : string.Empty);
             string forwardTimestamp = ExtractFileTimestamp(forwardTdms);
             string reverseTimestamp = ExtractFileTimestamp(reverseTdms);
 
@@ -4505,7 +4245,7 @@ namespace BRCDAQdemo.Core.ViewModels
         private static string ExtractFileTimestamp(string filePath)
         {
             string fileName = Path.GetFileNameWithoutExtension(filePath);
-            MatchCollection matches = Regex.Matches(fileName ?? string.Empty, @"\d{8}_\d{6}");
+            MatchCollection matches = Regex.Matches(fileName ?? string.Empty, @"\d{8}_\d{6}(?:_\d{3}(?!\d))?");
             return matches.Count > 0 ? matches[matches.Count - 1].Value : string.Empty;
         }
 
@@ -4566,6 +4306,8 @@ namespace BRCDAQdemo.Core.ViewModels
             MotionControllerIp = string.IsNullOrWhiteSpace(settings.MotionControllerIp) ? "192.168.0.11" : settings.MotionControllerIp;
             FixtureSettleSeconds = Math.Max(0, settings.FixtureSettleSeconds);
             CylinderTimeoutSeconds = Math.Max(1, settings.CylinderTimeoutSeconds);
+            ContinuousAlternating = settings.ContinuousAlternating;
+            FirstStation = settings.FirstStation == "B" ? "B" : "A";
             LimitInputActiveWhenOne = settings.LimitInputActiveWhenOne;
             MotorPresentWhenOne = settings.MotorPresentWhenOne;
             TrainingDataFolder = string.IsNullOrWhiteSpace(settings.TrainingDataFolder) ? SaveFolder : settings.TrainingDataFolder;
@@ -4604,6 +4346,8 @@ namespace BRCDAQdemo.Core.ViewModels
                 MotionControllerIp = MotionControllerIp,
                 FixtureSettleSeconds = FixtureSettleSeconds,
                 CylinderTimeoutSeconds = CylinderTimeoutSeconds,
+                ContinuousAlternating = ContinuousAlternating,
+                FirstStation = FirstStation,
                 LimitInputActiveWhenOne = LimitInputActiveWhenOne,
                 MotorPresentWhenOne = MotorPresentWhenOne,
                 TrainingDataFolder = TrainingDataFolder,

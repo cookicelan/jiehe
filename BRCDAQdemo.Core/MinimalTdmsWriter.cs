@@ -83,7 +83,9 @@ namespace BRCDAQdemo.Core
                         { "wf_increment", sampleRate <= 0 ? 0.0 : 1.0 / sampleRate },
                         { "wf_samples", channelData[i].Length },
                         { "NI_dBReference", 1.0 },
-                        { "device_ch_name", "ch" + channel.Id },
+                        { "device_ch_name", "ch" + (channel.SourceChannelId > 0 ? channel.SourceChannelId : channel.Id) },
+                        { "source_channel_id", channel.SourceChannelId > 0 ? channel.SourceChannelId : channel.Id },
+                        { "station", channel.StationName },
                         { "sensitivity_mv_per_unit", channel.SensitivityMvPerUnit },
                         { "sample_count", channelData[i].Length }
                     }, channelData[i].LongLength);

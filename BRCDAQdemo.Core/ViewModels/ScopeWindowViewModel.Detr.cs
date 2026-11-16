@@ -82,7 +82,8 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 string output = Path.Combine(GetCaptureOutputFolder(forward), "突变异音检测",
                     SanitizeFileName(BuildPairDataName(forward, reverse)));
-                var result = await DetrClient.InferPairAsync(forward, reverse, output, cancellationToken);
+                var result = await DetrClient.InferPairAsync(StationCaptureWriter.AnalysisInput(forward),
+                    StationCaptureWriter.AnalysisInput(reverse), output, cancellationToken);
                 _lastDetrResponse = result;
                 _detrWorkbookStatus = result.Result;
                 DetrModelStateText = "已就绪";
