@@ -1,0 +1,21 @@
+﻿V69 一键环境安装（1603 修正版）
+
+1. 先关闭 V69。将本安装包的三个 bat 和 RuntimeSetup 文件夹复制到 MotorInspection.exe 所在目录。
+2. 双击“一键安装V69环境.bat”，保持联网，等待出现“安装与模型预热检查通过”。首次下载可能较久；缺少微软运行库时，系统可能要求管理员确认。
+3. 以后双击“启动V69.bat”。该入口仍启动原来的 MotorInspection.exe，但会为它指定已验证的专用环境。不要再依赖旧 EnvironmentSetup.exe 的 PATH 检查。
+
+首次安装时，脚本直接解压随包的 Python 3.10.11 x64 官方 NuGet 运行包，创建专用环境；不调用 Python 系统安装程序，不依赖系统 Python 或 PATH。已安装成功的专用环境会复用。随后安装固定版本依赖，并加载异常指数、突变异音模型验证。检查模型时不连接硬件，不自动启动检测软件。
+自动检测 NVIDIA 驱动：支持 CUDA 12.8 时安装对应加速组件；否则安装 CPU 组件。模型预热验证还会检查实际 GPU 运算是否可用。显卡驱动不会自动更新；自动模式下 GPU 实际校验失败时，会再安装并校验 CPU 环境；两种模式均失败则报告失败。CPU 与 GPU 的实际推理耗时可能不同，节拍请在目标电脑复测。
+需要重新核对环境时，双击“检查V69环境.bat”；检查失败会保留错误，不会悄悄安装其他组件。
+
+适用环境：Windows 10/11 x64、Windows PowerShell 5.1、完整 V69 发布目录。脚本不会修改原 exe、模型、settings.xml、系统 PATH 或已有 Python 的依赖。
+专用环境位于 %LOCALAPPDATA%\JieheMotor\V69Runtime，日志位于该目录的 logs 子目录；不要手工移动/删除该环境。电脑或Windows用户发生变化时，需重新运行安装。
+Python 运行包已随本包提供并校验固定 SHA512 和 python.exe 数字签名，无需再次下载；模型依赖仍需联网。其余下载来源为微软官方、清华 PyPI 镜像（失败后改用 PyPI 官方）和 PyTorch 官方；安装程序校验数字签名，未使用不明来源的安装文件或绕过证书验证。
+https://docs.python.org/3.10/using/windows.html#the-nuget-org-packages
+https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
+
+本脚本解决的是 Python 与模型运行依赖。日志中的运动控制卡 192.168.0.11 连接失败、采集卡连接超时，仍需核对网线、设备供电、网卡/IP配置及厂家驱动。
+如果安装失败，请提供 logs 中最新 install_日期时间.log 及窗口报错内容。无需重新下载整个 V69 主程序。
+
+1603 修正版说明：将本包内容复制到另一台电脑的 V69 主程序目录，覆盖上一版同名安装脚本和 RuntimeSetup 文件，重新运行安装入口即可；保留旧环境及日志，不需要卸载原有 Python。运行库完整解压在专用环境内，不会修改注册表中的 Python 安装记录。
+驱动 552.22 / CUDA 12.4 会选择 CPU，这是与 Python 安装 1603 无关的独立判断；当前固定 CUDA 12.8 依赖的节拍不能直接套用到 CPU 上。

@@ -1,0 +1,12 @@
+# V69 validated runtime versions. PyTorch is installed separately (CPU / CUDA 12.8).
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+joblib==1.5.3
+nptdms==1.10.0
+soundfile==0.13.1
+matplotlib==3.10.9
+Pillow==12.2.0
+openpyxl==3.1.5
+pandas==2.3.3
+tqdm==4.67.1
