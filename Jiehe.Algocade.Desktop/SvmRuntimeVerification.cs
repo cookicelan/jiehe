@@ -21,7 +21,7 @@ internal static class SvmRuntimeVerification
             var first=await service.InferAsync(forward,reverse,51200,timeout.Token);
             var second=await service.InferAsync(forward,reverse,51200,timeout.Token);
             if (first.Passed!=second.Passed || first.Score!=second.Score || first.Detail!=second.Detail)
-                throw new IOException("常驻SVM重复推理结果不一致。");
+                throw new IOException("常驻综合指标分类重复推理结果不一致。");
             await File.WriteAllTextAsync(reportPath,JsonSerializer.Serialize(new{Success=true,Python=python,Fixture="合成正反转各3秒，51200Hz",Calls=2,Result=first},new JsonSerializerOptions{WriteIndented=true}));
             return 0;
         }

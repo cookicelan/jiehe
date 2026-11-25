@@ -15,7 +15,20 @@ public sealed record WorkflowProfile(StationId Station, string Workflow, string 
         "cd409bd1-2c5e-4b0b-ba97-dc1bf7263e98", WorkflowContract.SignalB, WorkflowContract.OriginalB,
         WorkflowContract.OverlayB, WorkflowContract.PassedB);
     public static WorkflowProfile For(StationId station) => station == StationId.A ? Left : Right;
-    public string Title => Station == StationId.A ? "左工位 / CH1" : "右工位 / CH2";
-    public string[] CaptureEndpoints => [Signal, Original, Overlay, Prediction];
+    public static WorkflowProfile CurrentDetectionExport(StationId station)
+    {
+        string endpoint = station == StationId.A ? "57a09e30-3ffe-4da3-bd31-c37a9399b6b9" : "e4bf5cd9-a9e7-4537-850b-e0881df3d12a";
+        return For(station) with
+        {
+            Hash = station == StationId.A ? "64ee46c3e5c54e1b4905671b1215e1fa8619e3b6764c07bfa07512a1d5097f7f"
+                : "17170fe095c7a27599227e0b1e58c43e71e492433010537993d093797778877f",
+            BoxOutput = new(endpoint, "/algocade.workflow.v1.WorkflowRuntime/Observe_Recording_" + endpoint.Replace("-", ""),
+                BoxCoordinateSpace.Pixels, null, new()) { PayloadFormat = DetectionBoxContract.NativeFormat }
+        };
+    }
+    public string Channel => Station == StationId.A ? "CH0" : "CH1";
+    public string Title => Station == StationId.A ? "左工位 / CH0" : "右工位 / CH1";
+    public DetectionBoxContract? BoxOutput { get; init; }
+    public string[] CaptureEndpoints => BoxOutput is { } boxes ? [Signal, Original, boxes.EndpointId] : [Signal, Original, Overlay, Prediction];
     public string[] ObservationIds => [Continuous, .. CaptureEndpoints];
 }

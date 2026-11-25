@@ -121,14 +121,19 @@ public sealed class BenchDiagnostics(Func<double>? clock = null, double lateThre
     public void RuntimeError(string error) { lock (gate) { runtimeErrors++; issue = error; } }
     public void BeginCapture()
     { lock (gate) { triggerTime = now(); firstCapture = waveEnd = analysisEnd = null; resultEnds.Clear(); firstCaptureBlockMs = 0; captureGeneration = ""; captureSamples=0;captureRate=0;captureLateNoted=false; } }
-    public void CapturePartEnded(string endpoint)
+    public void CapturePartEnded(string endpoint, int expectedParts = 4)
     {
         lock (gate)
         {
             if (triggerTime is null) return;
             resultEnds.Add(endpoint);
-            if (resultEnds.Count == 4) analysisEnd ??= now();
+            if (resultEnds.Count == expectedParts) analysisEnd ??= now();
         }
+    }
+    public void HostAnalysisCompleted()
+    {
+        // Receiving three endpoints is not the end of the host's review, redraw and audit work.
+        lock (gate) { if (triggerTime is not null) analysisEnd = now(); }
     }
     public void CaptureSignal(int count, double rate, string id, bool replace, bool ends)
     {

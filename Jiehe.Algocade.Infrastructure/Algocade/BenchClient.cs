@@ -105,6 +105,9 @@ public sealed class BenchClient : IBenchClient
         {
             if (nativeArchiveRoot is not null) Directory.CreateDirectory(nativeArchiveRoot);
             if(startData)log??=new BenchDiagnosticLog(root,Profile,Diagnostics);
+            Log(Profile.BoxOutput is null ? "目标检测：沿用工程passed；框列表接口尚未启用。"
+                : Profile.BoxOutput.Rules is {} rules ? $"目标检测：上位机二次判定及重绘已启用，规则版本={rules.CalibrationId}；不订阅工程叠加图。"
+                : "目标检测：原生框列表及上位机重绘已启用；二次判定未标定，暂沿用原模型有框NG、无框OK口径。");
             await (startData?session.StartAsync():session.ConnectIdleAsync()).WaitAsync(ct).ConfigureAwait(false);
             observation??=ObserveEndAsync();
         }
@@ -142,7 +145,7 @@ public sealed class BenchClient : IBenchClient
             {
                 bool show;lock(gate)show=formalPreview;
                 if(show)preview.Push(values,signal.SampleRateHz,signal.StartSampleIndex,update.GenerationId,update.Mode==UpdateMode.Replace);
-                var state=new LiveSignalState(signal.SampleRateHz,signal.Source,signal.Channel,values.Max(x=>Math.Abs(x)),Math.Sqrt(values.Sum(x=>x*x)/values.Length),update.Mode.ToString());
+                var state=new LiveSignalState(signal.SampleRateHz,signal.Source,Profile.Channel,values.Max(x=>Math.Abs(x)),Math.Sqrt(values.Sum(x=>x*x)/values.Length),update.Mode.ToString());
                 bool first;lock(gate){first=liveSignal is null;liveSignal=state;last=DateTimeOffset.UtcNow;}
                 if(first)Log($"连续波形已到达：{state.Source} / {state.Channel}，{state.SampleRate:0}Hz，{state.Mode}，峰值{state.Peak:G5}g");
             }
@@ -156,7 +159,7 @@ public sealed class BenchClient : IBenchClient
         }
         else if (update.EndpointId == Profile.Signal && update.Scope?.Ends == true)
             Diagnostics.CaptureSignal(0, 1, update.GenerationId, false, true);
-        if (update.Scope is { Kind: "capture", Ends: true } && Profile.CaptureEndpoints.Contains(update.EndpointId)) Diagnostics.CapturePartEnded(update.EndpointId);
+        if (update.Scope is { Kind: "capture", Ends: true } && Profile.CaptureEndpoints.Contains(update.EndpointId)) Diagnostics.CapturePartEnded(update.EndpointId, Profile.CaptureEndpoints.Length);
         if(update.EndpointId==Profile.Signal&&update.Scope is {Kind:"capture",Ends:true})
         {
             preview.EndCapture();
@@ -198,6 +201,7 @@ public sealed class BenchClient : IBenchClient
             var day=ArchiveDate??DateOnly.FromDateTime(DateTime.Now);
             var result = await session.CaptureAsync(serial, direction, Path.Combine(root, "采集", day.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture), Profile.Station + "工位"), ct).ConfigureAwait(false);
             if (nativeArchiveRoot is not null) nativeCaptures.Add(result);
+            if (result.Detection is not null) Diagnostics.HostAnalysisCompleted();
             var timing = Diagnostics.FinishCapture(serial, result.ScopeId, result.Samples, result.SampleRate, true);
             LastTiming = timing;
             log?.Capture(timing);
@@ -205,6 +209,8 @@ public sealed class BenchClient : IBenchClient
                 ? "本方向采集、分析及原始文件落盘完成"
                 : "本方向采集及分析完成，等待 Algocade 提交原生归档";
             Log($"{Profile.Station}{completion}：Scope={result.ScopeId}，点数={result.Samples}，采样率={result.SampleRate:0}Hz。");
+            if (result.Detection is { } detection)
+                Log($"{Profile.Station} {direction} Run={result.RunId} Scope={result.ScopeId}：目标检测原始框={detection.NormalizedBoxes.Length}，卡顿候选={detection.Candidates.Count(x=>x.Accepted)}，独立事件={detection.EventCount?.ToString()??"未启用二次判定"}；{detection.Reason}；框记录={result.DetectionJson}");
             try { await File.WriteAllTextAsync(Path.Combine(result.Directory, "timing.json"), System.Text.Json.JsonSerializer.Serialize(timing)).ConfigureAwait(false); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "原始数据已保存，但诊断时序文件写入失败：" + ex.Message; Diagnostics.RuntimeError(error); Log(error); }
             return result;

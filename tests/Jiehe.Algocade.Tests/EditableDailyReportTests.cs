@@ -82,6 +82,33 @@ public sealed class EditableDailyReportTests
         Assert.Equal("人工修改编号",rows[1]["P"]);Assert.Equal("three",rows[2]["P"]);
     }
 
+    [Fact] public async Task LegacyModelHeadersStillMapAfterColumnsAreReordered()
+    {
+        using var temp=new Scratch();var errors=new ConcurrentQueue<string>();
+        await using var report=new DailyInspectionReport(errors.Enqueue);
+        report.Record(DailyInspectionReportTests.Result(temp));await report.FlushAsync();
+        string path=DailyInspectionReportTests.Workbook(temp);
+        Edit(path,document=>
+        {
+            Cell(document,"H1").ReplaceWith(TextCell("R1","异常指数模型判定（SVM六段）"));
+            Cell(document,"H2").SetAttributeValue("r","R2");
+            Cell(document,"J1").ReplaceWith(TextCell("S1","突变异音模型判定（DETR）"));
+            Cell(document,"J2").SetAttributeValue("r","S2");
+        });
+        report.Record(DailyInspectionReportTests.Result(temp,"two"));await report.FlushAsync();
+        for(int attempt=0;attempt<3&&DailyInspectionReportTests.Cells(path).Count<3;attempt++)
+        {
+            await Task.Delay(50);
+            await report.FlushAsync();
+        }
+        var rows=DailyInspectionReportTests.Cells(path);
+        Assert.Equal(3,rows.Count);
+        Assert.Equal(rows[1]["R"],rows[2]["R"]);
+        Assert.Equal(rows[1]["S"],rows[2]["S"]);
+        Assert.False(rows[2].ContainsKey("H"));
+        Assert.False(rows[2].ContainsKey("J"));
+    }
+
     [Fact] public async Task SharedStringsAndReorderedKnownColumnsAcceptNewRows()
     {
         using var temp=new Scratch();var errors=new ConcurrentQueue<string>();await using var report=new DailyInspectionReport(errors.Enqueue);
@@ -154,6 +181,7 @@ public sealed class EditableDailyReportTests
         report.Record(DailyInspectionReportTests.Result(temp,"three"));await report.FlushAsync();
         Assert.Equal("damaged workbook",File.ReadAllText(path));
         File.WriteAllBytes(path,valid);await report.FlushAsync();Assert.Equal(4,DailyInspectionReportTests.Cells(path).Count);
-        Assert.True(errors.Count>=2);Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!,"*.tmp"));
+        Assert.Contains(errors,message=>message.Contains("每日推理结果Excel更新失败"));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!,"*.tmp"));
     }
 }

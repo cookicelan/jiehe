@@ -11,6 +11,6 @@
         <Image Name="Spectrogram" Source="{Binding Image}" Stretch="Uniform" />
       </Grid>
     </Border>
-    <TextBlock Grid.Row="2" Text="{Binding Detail}" ToolTip.Tip="{Binding Scope}" FontSize="11" Foreground="#68798F" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+    <TextBlock Grid.Row="2" Text="{Binding Detail}" ToolTip.Tip="{Binding DetailTooltip}" FontSize="11" Foreground="#68798F" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
   </Grid>
 </UserControl>

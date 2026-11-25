@@ -50,7 +50,8 @@ public static class NativeCapturePublisher
             {
                 source = "Algocade", data_file = Path.GetFileName(NativeTdmsSplitter.DataFile(capture)),
                 content = "single_direction_3_seconds", run_id = runId, scope_id = capture.ScopeId,
-                direction = capture.Direction.ToString(), channel = scope[0].GetProperty("displayName").GetString(),
+                direction = capture.Direction.ToString(), channel = profile.Channel,
+                source_channel_display_name = scope[0].GetProperty("displayName").GetString(),
                 scope_index = scope[0].GetProperty("scopeIndex").GetInt32(), samples = capture.Samples,
                 sample_rate_hz = capture.SampleRate, boundaries = scope
             };

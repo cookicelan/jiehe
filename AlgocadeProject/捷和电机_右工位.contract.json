@@ -2,7 +2,7 @@
   "schema_version": 1,
   "protocol_package": "algocade.workflow.v1",
   "runtime_service": "algocade.workflow.v1.WorkflowRuntime",
-  "contract_hash": "d243cc92387bec999ad635760f3b42995d059d9fbefdac29ba476cf25ebf51c2",
+  "contract_hash": "17170fe095c7a27599227e0b1e58c43e71e492433010537993d093797778877f",
   "workflow": {
     "display_name": "\u6377\u548C\u7535\u673A_\u53F3\u5DE5\u4F4D",
     "description": "",
@@ -92,20 +92,6 @@
       ]
     },
     {
-      "agent_key": "observation_43518466e523478a966838902a6d7687",
-      "display_name": "ONNX \u63A8\u7406 \u00B7 \u53E0\u52A0\u56FE\u50CF",
-      "kind": "Observation",
-      "endpoint_id": "43518466-e523-478a-9668-38902a6d7687",
-      "rpc_method": "Observe_Recording_43518466e523478a966838902a6d7687",
-      "declared_type": "image",
-      "select_in_prepare": true,
-      "public_scalar_may_omit_descriptor": false,
-      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
-      "possible_stream_types": [
-        "image"
-      ]
-    },
-    {
       "agent_key": "observation_8c9d87e46cdc41dbadb32af830a1859f",
       "display_name": "AIKIT\u65F6\u9891\u6210\u50CF \u00B7 Image",
       "kind": "Observation",
@@ -120,23 +106,6 @@
       ]
     },
     {
-      "agent_key": "observation_ba277b09c01c458f88fc2c0bc29ae7d4",
-      "display_name": "ONNX \u63A8\u7406 \u00B7 \u901A\u8FC7",
-      "kind": "Observation",
-      "endpoint_id": "ba277b09-c01c-458f-88fc-2c0bc29ae7d4",
-      "rpc_method": "Observe_Recording_ba277b09c01c458f88fc2c0bc29ae7d4",
-      "declared_type": "bool",
-      "value_contract": {
-        "cardinality": "ExactlyOne"
-      },
-      "select_in_prepare": true,
-      "public_scalar_may_omit_descriptor": false,
-      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
-      "possible_stream_types": [
-        "bool"
-      ]
-    },
-    {
       "agent_key": "observation_cd409bd12c5e4b0bba97dc1bf7263e98",
       "display_name": "\u5355\u4F4D\u6362\u7B97 \u00B7 Out",
       "kind": "Observation",
@@ -148,6 +117,20 @@
       "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
       "possible_stream_types": [
         "signal-frame"
+      ]
+    },
+    {
+      "agent_key": "observation_e4bf5cd9a9e74537850be0881df3d12a",
+      "display_name": "ONNX \u63A8\u7406 \u00B7 \u68C0\u6D4B\u6846",
+      "kind": "Observation",
+      "endpoint_id": "e4bf5cd9-a9e7-4537-850b-e0881df3d12a",
+      "rpc_method": "Observe_Recording_e4bf5cd9a9e74537850be0881df3d12a",
+      "declared_type": "scoped-string",
+      "select_in_prepare": true,
+      "public_scalar_may_omit_descriptor": false,
+      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
+      "possible_stream_types": [
+        "scoped-string"
       ]
     }
   ]

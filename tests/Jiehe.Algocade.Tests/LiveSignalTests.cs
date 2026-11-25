@@ -137,7 +137,7 @@ public sealed class LiveSignalUiTests
             }
             await CoordinatorTests.Wait(()=>audio.Heard.Count==20&&client!.Preview().DurationSeconds>=.4);model.Refresh();var station=selected==0?model.A:model.B;
             Assert.Contains(.03,station.Waveform);Assert.InRange(station.WaveformRange,.03,.1);Assert.Contains("g",station.WaveformScaleText);Assert.Equal(250,audio.Gain);Assert.Equal((StationId)selected,audio.SelectedStation);
-            Assert.Contains(selected==0?"AI0":"AI1",model.CardStatus);Assert.Contains("0.03g",model.CardStatus);Assert.Equal(.03,audio.Heard[5].Samples[10]);
+            Assert.Contains(selected==0?"CH0":"CH1",model.CardStatus);Assert.Contains("0.03g",model.CardStatus);Assert.Equal(.03,audio.Heard[5].Samples[10]);
             Assert.Equal(.4,station.WaveformSeconds,8);Assert.Equal("0 s",station.WaveformStartText);Assert.Equal("1.5 s",station.WaveformMiddleText);
             var panel=window.FindControl<Jiehe.Algocade.Desktop.Views.StationPanel>(selected==0?"StationA":"StationB")!;
             Assert.Equal("0 s",panel.FindControl<TextBlock>("TimeAxisStart")!.Text);

@@ -10,6 +10,10 @@ using Jiehe.Algocade.Infrastructure.Svm;
 using Jiehe.Algocade.Core.Services;
 using Jiehe.Algocade.Infrastructure.Motion;
 
+if (args.FirstOrDefault() == "--box-contract-probe") return await DetectionBoxProbe.RunAsync(args);
+if (args.FirstOrDefault() == "--native-box-archive-check") return await DetectionBoxProbe.ArchiveAsync(args);
+if (args.FirstOrDefault() == "--redraw-box-probe") return await DetectionBoxProbe.RedrawAsync(args);
+
 if (args.FirstOrDefault() == "--split-native-check")
 {
     using var plan = JsonDocument.Parse(await File.ReadAllTextAsync(args[1]));

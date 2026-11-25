@@ -57,6 +57,7 @@ internal sealed class FakeRuntime : IRuntimeTransport
     public bool AutoContinuous;
     public bool ThreeSecondSvmSignal;
     public bool? FixedPrediction;
+    public Func<string, string, DataUpdate>? CaptureFrameFactory;
     public double AutoContinuousValue=.001;
     public double AutoContinuousSlope;
     private readonly CancellationTokenSource continuousStop=new();
@@ -66,7 +67,7 @@ internal sealed class FakeRuntime : IRuntimeTransport
     private RunState state = RunState.Prepared;
     private readonly Dictionary<string, Channel<DataEvent>> streams = WorkflowContract.ProductionEndpoints.ToDictionary(x => x, _ => Channel.CreateUnbounded<DataEvent>());
     public async Task ConnectAsync(CancellationToken ct) { Calls.Enqueue("connect"); if (ConnectHook is not null) await ConnectHook(ct); }
-    public async Task<RunStatus> PrepareAsync(CancellationToken ct) { Calls.Enqueue("prepare"); if (PrepareHook is not null) await PrepareHook(ct); return Status(); }
+    public async Task<RunStatus> PrepareAsync(CancellationToken ct) { Calls.Enqueue("prepare"); foreach(var endpoint in ObservationIds) if(!streams.ContainsKey(endpoint))streams.Add(endpoint,Channel.CreateUnbounded<DataEvent>()); if (PrepareHook is not null) await PrepareHook(ct); return Status(); }
     public async Task<RunStatus> StartAsync(string runId)
     {
         Calls.Enqueue("start"); if (StartHook is not null) await StartHook(); state = RunState.Running;
@@ -119,7 +120,8 @@ internal sealed class FakeRuntime : IRuntimeTransport
         {
             if (OmitImages && endpoint == (Profile?.Overlay ?? WorkflowContract.Overlay)) continue;
             if (OmitSignal && endpoint == (Profile?.Signal ?? WorkflowContract.Signal)) continue;
-            var frame=Frames.Frame(endpoint,$"scope-{capture}",capture,passed:FixedPrediction??capture%2==1);
+            var frame=CaptureFrameFactory?.Invoke(endpoint,$"scope-{capture}") ?? Frames.Frame(endpoint,$"scope-{capture}",capture,passed:FixedPrediction??capture%2==1);
+            frame.Sequence=capture;
             if(ThreeSecondSvmSignal&&frame.Signal is not null)
             {
                 frame.Signal.SampleRateHz=1000;frame.Signal.StartSampleIndex=0;frame.Signal.Samples.Clear();

@@ -207,7 +207,7 @@ public sealed class InspectionCoordinator : IAsyncDisposable
                 {
                     cycle.SvmQueued = true;
                     if (cycle.Forward.SampleRate != cycle.Reverse.SampleRate) cycle.Svm = new SvmResult(null, Error: "正反转采样率不同。");
-                    else if (!analysis.Writer.TryWrite(cycle)) cycle.Svm = new SvmResult(null, Error: "SVM 后台队列已满。");
+                    else if (!analysis.Writer.TryWrite(cycle)) cycle.Svm = new SvmResult(null, Error: "综合指标分类 后台队列已满。");
                 }
             }
             catch (Exception ex)
@@ -245,7 +245,7 @@ public sealed class InspectionCoordinator : IAsyncDisposable
                 var result = await svm.InferAsync(cycle.Forward.Samples, cycle.Reverse.Samples, cycle.Forward.SampleRate, timeout.Token).ConfigureAwait(false);
                 lock (gate) cycle.Svm = result;
             }
-            catch (Exception ex) { lock (gate) cycle.Svm = new SvmResult(null, Error: ex.Message); Message?.Invoke("SVM 未完成：" + ex.Message); }
+            catch (Exception ex) { lock (gate) cycle.Svm = new SvmResult(null, Error: ex.Message); Message?.Invoke("综合指标分类 未完成：" + ex.Message); }
             Save(cycle);
         }
     }

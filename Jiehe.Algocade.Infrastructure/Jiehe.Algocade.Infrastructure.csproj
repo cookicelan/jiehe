@@ -6,7 +6,7 @@
     <PackageReference Include="Grpc.Tools" Version="2.83.0" PrivateAssets="All" />
     <PackageReference Include="SkiaSharp" Version="3.119.0" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
-    <Protobuf Include="../AlgocadeProject/捷和电机.proto" GrpcServices="Client" />
+    <Protobuf Include="../AlgocadeProject/捷和电机_左工位.proto" GrpcServices="Client" />
     <Content Include="MotionSdk/*.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

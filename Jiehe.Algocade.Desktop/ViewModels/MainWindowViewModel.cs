@@ -41,7 +41,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     public StationViewModel B { get; } = new(StationId.B);
     private StationViewModel Station(StationId value) => value == StationId.A ? A : B;
     private DirectionViewModel SelectedResult => Station(client?.Profile.Station ?? (SelectedStation == 0 ? StationId.A : StationId.B)).Direction(SelectedDirection == 0 ? MotorDirection.Forward : MotorDirection.Reverse);
-    public IReadOnlyList<string> StationOptions { get; } = ["左工位 / CH1", "右工位 / CH2"];
+    public IReadOnlyList<string> StationOptions { get; } = ["左工位 / CH0", "右工位 / CH1"];
     public IReadOnlyList<string> DirectionOptions { get; } = ["正转数据", "反转数据"];
     public ObservableCollection<string> Logs { get; } = [];
     public int SelectedStation
@@ -100,7 +100,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     public MainWindowViewModel(string? settingsPath = null, Func<WorkflowProfile, BenchSettings, IBenchClient>? factory = null,Func<MotionSettings,IMotionController>? motionFactory=null,ISvmInference? svm=null)
     {
         store = new(settingsPath ?? BenchSettingsStore.DefaultPath);
-        this.factory = factory ?? ((p, s) => new BenchClient(Path.Combine(AppContext.BaseDirectory, "AlgocadeProject"), s.StorageRoot, p, s.LateThresholdMs, nativeArchiveRoot: Path.Combine(s.StorageRoot, "采集", ".Algocade暂存")));
+        this.factory = factory ?? CreateBenchClient;
         BenchSettings value;
         try { value = store.Load(); } catch (Exception ex) { value = new(); LogError("参数文件无法使用，原文件保留：" + ex); }
         SelectedStation = value.Station; RepeatCount = value.RepeatCount; AutoRounds=value.AutoRounds; IntervalSeconds = value.IntervalSeconds;
@@ -139,6 +139,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Log("运行日志文件："+LogFilePath);
         Log("换件检测已关闭；同一电机可重复测试，仍检查电机在位及机构限位。");
         Log("启动仅连接接口；开始后执行机构及内部判稳，通过后才正式保存、绘图和听音，按A/B交替循环。");
+    }
+    private static IBenchClient CreateBenchClient(WorkflowProfile profile, BenchSettings settings)
+    {
+        string project = Path.Combine(AppContext.BaseDirectory, "AlgocadeProject");
+        return new BenchClient(project, settings.StorageRoot, DetectionPipelineConfiguration.Resolve(project, WorkflowProfile.CurrentDetectionExport(profile.Station)), settings.LateThresholdMs,
+            nativeArchiveRoot: Path.Combine(settings.StorageRoot, "采集", ".Algocade暂存"));
     }
     private static string storePath(string? path)=>path??BenchSettingsStore.DefaultPath;
     private BenchSettings SnapshotSettings() => new() { Station = SelectedStation, RepeatCount = RepeatCount, AutoRounds=AutoRounds,

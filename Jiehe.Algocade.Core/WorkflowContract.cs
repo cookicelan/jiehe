@@ -8,6 +8,8 @@ public sealed record CaptureResult(MotorDirection Direction, string RunId, strin
     public double[] CalibratedSamples { get; init; } = [];
     public string Unit { get; init; } = "";
     public string DataFile { get; init; } = "";
+    public Models.DetectionReview? Detection { get; init; }
+    public string DetectionJson { get; init; } = "";
 }
 public sealed record CycleResult(CaptureResult Forward, CaptureResult Reverse)
 {

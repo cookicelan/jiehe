@@ -24,7 +24,7 @@ public sealed record BenchSettings
     public SvmSettings Svm { get; init; } = new();
     public void Validate()
     {
-        if (Svm is null) throw new ArgumentException("SVM参数不能为空。"); Svm.Validate();
+        if (Svm is null) throw new ArgumentException("综合指标分类参数不能为空。"); Svm.Validate();
         if(Labels is null)throw new ArgumentException("采集标签不能为空。");Labels.Validate();LabelHistory?.Validate();
         if(Motion is null)throw new ArgumentException("运动参数不能为空。");Motion.Validate();
         if (!Path.IsPathFullyQualified(StorageRoot)) throw new ArgumentException("保存目录必须为绝对路径。");

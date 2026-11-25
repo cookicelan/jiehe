@@ -92,11 +92,13 @@ tools/RuntimeCheck/   显式本机接口、音频和格式检查
 tools/MotionGuardProbe/ 独立进程终止及模拟IO测试宿主，不随客户程序发布
 ```
 
-每个工程订阅五个公开端点：连续标定波形、逐次波形、原图、叠图、布尔结果。触发前固定工位和方向，结果按RunId/ScopeId/端点关联。当前工程“通过”布尔结果按true=OK、false=NG参与综合判定；SVM等级沿用原V69的五个阈值，分数恰好等于阈值时归入较低分数一段，不调整模型或阈值。
+每个工程订阅四个公开端点：连续标定波形、逐次波形、原图、检测框。触发前固定工位和方向，结果按RunId/ScopeId/端点关联。原生检测框字符串为 `[[[x1,y1],[x2,y2],0],...]`，第三项占位值忽略，原文保留在同名JSON。上位机合并重叠框并生成推理图，空列表也能正常收尾。A工位统一显示CH0/AI0，B工位显示CH1/AI1。
+
+二次判定阈值尚未标定时，沿用原模型的有框NG、无框OK口径，并明确提示“二次判定未标定”。配置经复判确定的尺寸范围和事件合并间隔后，才启用单次卡顿OK、多次独立卡顿NG规则。综合指标分类等级沿用现有模型五个阈值，分数恰好等于阈值时归入较低分数一段。详细规则与配置见 `docs/目标检测框列表接入.md`。
 
 连续数据先供听音，再更新内存计数和最多 1024 点预览。磁盘写入、图像显示不在音频回调内执行。正式结果通过独立有界队列归档，默认最多4096帧、128MiB待写消息（含正在写入的帧），容纳三秒小块数据的突发交付。采集分段的图片及元数据由客户端保存，原生TDMS由Algocade在Run结束后提交。超过真实内存/帧数上限、磁盘写入失败仍明确判为不完整并关闭本次会话，不静默丢原始数据。资源故障时不能保证继续播放，故障会记录。
 
-只使用静态公开 gRPC；启动时校验所选契约哈希，不解析 Workflow 猜图结构，不调用 Algocade 私有 API。作者重新导出后须同步 `WorkflowProfile.cs` 并通过契约测试。旧单工程 proto 仅用作共享线协议的静态生成源，测试校验左右导出的共享消息一致。
+使用公开gRPC和作者导出的端点身份；启动时校验所选契约哈希，不解析Workflow猜图结构，不调用Algocade私有API。共享消息和控制客户端从最新左工位proto静态生成，测试校验左右共享消息一致；框列表及右工位订阅按已核对的端点RPC路径连接。作者重新导出后须同步 `WorkflowProfile.cs` 并通过契约测试。
 
 ## 保存位置
 
@@ -109,6 +111,7 @@ tools/MotionGuardProbe/ 独立进程终止及模拟IO测试宿主，不随客户
   采集/20260907/A工位或B工位/OK_01060732001_600_A75_20260907_111250_正转/
     native-archive.json    Algocade原生TDMS相对路径、方向和Scope
     同文件夹名称.tdms      从Algocade原件按Scope切分的本方向3秒数据
+    同文件夹名称.json      检测框原文、原始坐标、重绘框及判定依据
     同前缀_原图_*.png      原始图
     同前缀_推理图_*.png    推理叠图
     frames.jsonl           Scope、端点、序列、采样和标定元数据
@@ -150,7 +153,7 @@ dotnet run --project tools/RuntimeCheck -- --audio-smoke
 dotnet run --project tools/RuntimeCheck -- --motion-sdk-check
 ```
 
-`--bench-probe` 不触发采集；`--bench-capture` 触发一次3秒采集并用静音真实音频输出检查回调，均不控制机构。`--write-fixture <目录> left|right` 生成合成格式样例，由 `tools/verify_archive.py` 独立验证。SVM分数回归使用已有V69包作对照；`--svm-smoke` 用合成正反转数据实际启动C#→Python→模型链路，不操作硬件。
+`--bench-probe` 不触发采集；`--bench-capture` 触发一次3秒采集并用静音真实音频输出检查回调，均不控制机构。`--write-fixture <目录> left|right` 生成合成格式样例，由 `tools/verify_archive.py` 独立验证。`--svm-smoke` 用合成正反转数据实际启动C#→Python→模型链路，不操作硬件。`--native-box-archive-check <项目目录> left|right <输出目录>` 检查新版工程正反转各3秒、同名框JSON、重绘图与原生TDMS归档；`--box-contract-probe` 和 `--redraw-box-probe`用于检测框原文及图片配对诊断。
 
 当前自动连接、采集时序、输出切换、听音、空载联动及验证范围见 `docs/20261028_OUT点动与工位选择.md`；原机构流程与IO表见 `docs/20261023_Algocade运动控制与20IO.md`。最新 Debug 为 `build/debug-svm-daily-logs-20261029/Jiehe.Algocade.Desktop.exe`。`--motion-sdk-check` 仅加载厂家DLL，不连接运动卡、不写IO。`--bench-listen-probe left|right`用于显式接口检查，未触发正式方向时不播放供数；不触发机构或产品采集，也不代表耳机听感验收。
 

@@ -20,10 +20,11 @@ public interface IRuntimeTransport : IAsyncDisposable
 }
 
 public interface IRuntimeMessages { event Action<string>? Message; }
-public sealed class GrpcRuntimeTransport(string projectDirectory, string? archiveRoot = null, bool production = false, WorkflowProfile? profile = null) : IRuntimeTransport, IRuntimeMessages
+public sealed class GrpcRuntimeTransport(string projectDirectory, string? archiveRoot = null, bool production = false, WorkflowProfile? profile = null,
+    IReadOnlyDictionary<string,string>? observationMethods = null) : IRuntimeTransport, IRuntimeMessages
 {
     public event Action<string>? Message;
-    public IReadOnlyList<string> ObservationIds => profile?.ObservationIds ?? (production ? WorkflowContract.ProductionEndpoints : WorkflowContract.Endpoints);
+    public IReadOnlyList<string> ObservationIds => observationMethods?.Keys.ToArray() ?? profile?.ObservationIds ?? (production ? WorkflowContract.ProductionEndpoints : WorkflowContract.Endpoints);
     private readonly RuntimeProcess owner = new();
     private GrpcChannel? channel;
     private WorkflowRuntime.WorkflowRuntimeClient client = null!;
@@ -53,21 +54,34 @@ public sealed class GrpcRuntimeTransport(string projectDirectory, string? archiv
     public async IAsyncEnumerable<DataEvent> ObserveAsync(string id, string endpoint, [EnumeratorCancellation] CancellationToken ct)
     {
         var request = new ObserveRequest { RunId = id };
-        using var stream = endpoint switch
+        using var stream = observationMethods is not null && observationMethods.TryGetValue(endpoint, out var exportedMethod)
+            ? ObserveMethod(request, exportedMethod, ct) : profile?.BoxOutput is { } boxes && endpoint == boxes.EndpointId
+            ? ObserveBoxes(request, boxes, ct) : endpoint switch
         {
             WorkflowContract.Signal => client.Observe_Recording_ecebf536a5944db6a1577d9d07fe8b9f(request, headers, cancellationToken: ct),
-            WorkflowContract.SignalB => client.Observe_Recording_2f0201ecbde54d6daa3b4deb1a90baa9(request, headers, cancellationToken: ct),
-            WorkflowContract.ContinuousA => client.Observe_Recording_cd409bd12c5e4b0bba97dc1bf7263e98(request, headers, cancellationToken: ct),
             WorkflowContract.ContinuousB => client.Observe_Recording_d87a68ad8fc8407d93ac795aa5910878(request, headers, cancellationToken: ct),
             WorkflowContract.Original => client.Observe_Recording_8f52b925790446c6b99cda621afd048c(request, headers, cancellationToken: ct),
-            WorkflowContract.Overlay => client.Observe_Recording_2db00035b83e433fb6a639a4783a1f5d(request, headers, cancellationToken: ct),
-            WorkflowContract.Passed => client.Observe_Recording_a04accef7b87493cb5d6cbc306b9a539(request, headers, cancellationToken: ct),
-            WorkflowContract.OriginalB => client.Observe_Recording_8c9d87e46cdc41dbadb32af830a1859f(request, headers, cancellationToken: ct),
-            WorkflowContract.OverlayB => client.Observe_Recording_43518466e523478a966838902a6d7687(request, headers, cancellationToken: ct),
-            WorkflowContract.PassedB => client.Observe_Recording_ba277b09c01c458f88fc2c0bc29ae7d4(request, headers, cancellationToken: ct),
+            _ when ObservationIds.Contains(endpoint) => ObserveMethod(request,
+                "/algocade.workflow.v1.WorkflowRuntime/Observe_Recording_" + endpoint.Replace("-", ""), ct),
             _ => throw new ArgumentException("未知订阅端点。", nameof(endpoint))
         };
         while (await stream.ResponseStream.MoveNext(ct)) yield return stream.ResponseStream.Current;
+    }
+    private AsyncServerStreamingCall<DataEvent> ObserveBoxes(ObserveRequest request, DetectionBoxContract boxes, CancellationToken ct)
+    {
+        boxes.Validate();
+        return ObserveMethod(request, boxes.ObserveMethod, ct);
+    }
+    private AsyncServerStreamingCall<DataEvent> ObserveMethod(ObserveRequest request, string path, CancellationToken ct)
+    {
+        if (!path.StartsWith("/algocade.workflow.v1.WorkflowRuntime/Observe_", StringComparison.Ordinal) || path.Count(c=>c=='/') != 2 || path.Any(char.IsWhiteSpace))
+            throw new InvalidDataException("导出契约中的订阅RPC路径无效。");
+        int separator = path.LastIndexOf('/');
+        var method = new Method<ObserveRequest, DataEvent>(MethodType.ServerStreaming,
+            path[1..separator], path[(separator + 1)..],
+            Marshallers.Create<ObserveRequest>(x => Google.Protobuf.MessageExtensions.ToByteArray(x), ObserveRequest.Parser.ParseFrom),
+            Marshallers.Create<DataEvent>(x => Google.Protobuf.MessageExtensions.ToByteArray(x), DataEvent.Parser.ParseFrom));
+        return channel!.CreateCallInvoker().AsyncServerStreamingCall(method, null, new CallOptions(headers, cancellationToken: ct), request);
     }
     public async ValueTask DisposeAsync()
     {

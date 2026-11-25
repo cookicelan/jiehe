@@ -29,13 +29,13 @@ public sealed class StationAnalysisQueue : IAsyncDisposable
     {
         var f = request.Forward; var r = request.Reverse;
         if (f.Direction != MotorDirection.Forward || r.Direction != MotorDirection.Reverse || f.RunId != r.RunId || f.ScopeId == r.ScopeId)
-            throw new InvalidDataException("SVM正反转身份或Scope不匹配。");
+            throw new InvalidDataException("综合指标分类正反转身份或Scope不匹配。");
         if (f.SampleRate != r.SampleRate || f.SampleRate is < 1000 or > 192000 || !double.IsFinite(f.SampleRate))
-            throw new InvalidDataException("SVM正反转采样率不一致或不合法。");
+            throw new InvalidDataException("综合指标分类正反转采样率不一致或不合法。");
         foreach (var capture in new[] { f, r })
             if (capture.Unit != "g" || capture.Samples != capture.CalibratedSamples.LongLength ||
                 capture.Samples != Math.Round(capture.SampleRate * 3) || capture.CalibratedSamples.Any(x => !double.IsFinite(x)))
-                throw new InvalidDataException("SVM必须使用本轮完整的三秒g单位标定波形。");
+                throw new InvalidDataException("综合指标分类必须使用本轮完整的三秒g单位标定波形。");
     }
     private async Task WorkAsync()
     {
@@ -54,9 +54,9 @@ public sealed class StationAnalysisQueue : IAsyncDisposable
                 result = await svm.InferAsync(forward, reverse,
                     request.Forward.SampleRate, request.SvmInput.ModelPath, timeout.Token).ConfigureAwait(false);
                 if (result.Passed is null || result.Score is not { } score || !double.IsFinite(score) || result.Error is not null)
-                    throw new InvalidDataException("SVM没有返回有效判定和分数：" + result.Error);
+                    throw new InvalidDataException("综合指标分类没有返回有效判定和分数：" + result.Error);
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) {cancelled=true;result=new(null,Error:"软件关闭，SVM尚未完成。");}
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) {cancelled=true;result=new(null,Error:"软件关闭，综合指标分类尚未完成。");}
             catch (Exception ex) { result = new(null, Error: ex.ToString()); }
             var analysis = new StationAnalysisResult(request, result, wall.Elapsed.TotalMilliseconds){Cancelled=cancelled};
             try
@@ -66,6 +66,7 @@ public sealed class StationAnalysisQueue : IAsyncDisposable
                 await JsonSerializer.SerializeAsync(file, new { request.CycleId, request.Station,
                     ForwardScope = request.Forward.ScopeId, ReverseScope = request.Reverse.ScopeId,
                     ForwardPassed = request.Forward.Passed, ReversePassed = request.Reverse.Passed,
+                    ForwardDetection = request.Forward.Detection, ReverseDetection = request.Reverse.Detection,
                     request.Report, request.SvmInput, Svm = result, analysis.Verdict, analysis.ElapsedMs, analysis.Cancelled }).ConfigureAwait(false);
                 file.Flush(true);
             }

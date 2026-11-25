@@ -32,9 +32,9 @@ public sealed class StationAnalysisUiTests
             await model.StartCollectionAsync().WaitAsync(TimeSpan.FromSeconds(15));model.Refresh();
             Assert.Equal(4,model.Completed);Assert.Equal(2,runtimes.Count);Assert.Equal(1,svm.Calls);
             Assert.False(card.ReadOutput(1));Assert.False(card.ReadOutput(4));Assert.All(audio,a=>{Assert.NotEmpty(a.Heard);Assert.Null(a.SelectedStation);});
-            Assert.Equal("分析中",model.A.Result);Assert.Equal("SVM：推理中",model.B.SvmText);
+            Assert.Equal("分析中",model.A.Result);Assert.Equal("综合指标分类：推理中",model.B.SvmText);
             gate.SetResult(new(false,1.234567890123,"高置信NG"){Thresholds=[-2,-1,0,.5,1]});
-            await CoordinatorTests.Wait(()=>{model.Refresh();return model.A.SvmText=="SVM：高置信NG"&&model.B.SvmText=="SVM：高置信NG";});
+            await CoordinatorTests.Wait(()=>{model.Refresh();return model.A.SvmText=="综合指标分类：高置信NG"&&model.B.SvmText=="综合指标分类：高置信NG";});
             Assert.Equal("NG",model.A.Result);Assert.Equal("NG",model.B.Result);Assert.Equal(2,svm.Inputs.Count);
             var inputs=svm.Inputs.ToArray();Assert.Equal(3000,inputs[0].Forward.Length);Assert.Equal(3000,inputs[0].Reverse.Length);Assert.Equal(.01,inputs[0].Forward[0]);Assert.Equal(.02,inputs[0].Reverse[0]);
             Assert.Equal(.02,inputs[1].Forward[0]);Assert.Equal(.04,inputs[1].Reverse[0]);
@@ -61,9 +61,9 @@ public sealed class StationAnalysisUiTests
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(()=>{},Avalonia.Threading.DispatcherPriority.Background);
             var root=(Control)window.Content!;root.Measure(new Size(width,800));root.Arrange(new Rect(0,0,width,800));
             var panel=window.FindControl<StationPanel>("StationA")!;Assert.Equal(expected,panel.FindControl<TextBlock>("StationRunState")!.Text);
-            Assert.Equal("SVM："+band,panel.FindControl<TextBlock>("StationSvmBand")!.Text);Assert.DoesNotContain("123456789",model.A.SvmText);
+            Assert.Equal("综合指标分类："+band,panel.FindControl<TextBlock>("StationSvmBand")!.Text);Assert.DoesNotContain("123456789",model.A.SvmText);
             string? output=Environment.GetEnvironmentVariable("JIEHE_TEST_ARTIFACTS");if(!string.IsNullOrEmpty(output)){using var bitmap=window.CaptureRenderedFrame();Assert.NotNull(bitmap);bitmap.Save(Path.Combine(output,$"svm-{expected}-{forward}-{reverse}-{passed}-{width}.png"));}
-            model.A.BeginCycle("new");Assert.False(model.A.ApplyAnalysis("current",new(false,10,"高置信NG")));Assert.Equal("SVM：待推理",model.A.SvmText);
+            model.A.BeginCycle("new");Assert.False(model.A.ApplyAnalysis("current",new(false,10,"高置信NG")));Assert.Equal("综合指标分类：待推理",model.A.SvmText);
             await model.DisposeAsync();window.Close();return true;
         },CancellationToken.None);
     }

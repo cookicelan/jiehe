@@ -5,6 +5,8 @@ using Google.Protobuf;
 using SkiaSharp;
 using ProtoImage = Algocade.Workflow.Protocol.Image;
 using Jiehe.Algocade.Core;
+using Jiehe.Algocade.Core.Models;
+using Jiehe.Algocade.Core.Services;
 using Jiehe.Algocade.Infrastructure.Algocade;
 
 namespace Jiehe.Algocade.Infrastructure.Compatibility;
@@ -87,6 +89,13 @@ public sealed class CaptureArchive : IClientCaptureArchive
     private readonly StreamWriter metadata;
     private readonly string fileStem,tdmsFileName;
     private readonly bool writeTdms;
+    private readonly WorkflowProfile? profile;
+    private readonly IDetectionBoxDecoder boxDecoder;
+    private DetectionBoxPayload? boxPayload;
+    private DetectionReview? detection;
+    private string? rawBoxJson;
+    private int originalWidth, originalHeight;
+    private long boxSequence;
     private FileStream? tdms;
     private string? scopeId, original, overlay, signalGeneration;
     private bool? passed;
@@ -101,8 +110,11 @@ public sealed class CaptureArchive : IClientCaptureArchive
     public Task<CaptureResult> Completion => done.Task;
     public string? ScopeId => scopeId;
 
-    public CaptureArchive(string root, string serialNumber, MotorDirection direction, string runId, WorkflowProfile? profile = null, bool writeTdms = true)
+    public CaptureArchive(string root, string serialNumber, MotorDirection direction, string runId, WorkflowProfile? profile = null, bool writeTdms = true,
+        IDetectionBoxDecoder? boxDecoder = null)
     {
+        this.profile = profile; this.boxDecoder = boxDecoder ?? new JsonDetectionBoxDecoder();
+        profile?.BoxOutput?.Validate();
         this.writeTdms = writeTdms;
         this.sn = serialNumber; this.direction = direction; this.runId = runId;
         signalEndpoint = profile?.Signal ?? WorkflowContract.Signal;
@@ -110,7 +122,7 @@ public sealed class CaptureArchive : IClientCaptureArchive
         overlayEndpoint = profile?.Overlay ?? WorkflowContract.Overlay;
         predictionEndpoint = profile?.Prediction ?? WorkflowContract.Passed;
         contractHash = profile?.Hash ?? WorkflowContract.Hash;
-        endpoints = new[] { signalEndpoint, originalEndpoint, overlayEndpoint, predictionEndpoint }.ToDictionary(x => x, _ => (false, false));
+        endpoints = (profile?.CaptureEndpoints ?? [signalEndpoint, originalEndpoint, overlayEndpoint, predictionEndpoint]).ToDictionary(x => x, _ => (false, false));
         var safe = new string(serialNumber.Take(128).Select(c => Path.GetInvalidFileNameChars().Contains(c) || char.IsControl(c) ? '_' : c).ToArray()).Trim();
         if(string.IsNullOrWhiteSpace(safe))safe="采集";
         string directionLabel=direction switch {MotorDirection.Forward=>"正转",MotorDirection.Reverse=>"反转",_=>throw new ArgumentOutOfRangeException(nameof(direction))};
@@ -135,10 +147,11 @@ public sealed class CaptureArchive : IClientCaptureArchive
         if (!generations.TryGetValue(update.EndpointId, out var generation) || generation != update.GenerationId)
         {
             generations[update.EndpointId] = update.GenerationId;
-            if (update.EndpointId == originalEndpoint) original = null;
+            if (update.EndpointId == originalEndpoint) { original = null; originalWidth = originalHeight = 0; }
             else if (update.EndpointId == overlayEndpoint) overlay = null;
             else if (update.EndpointId == predictionEndpoint) passed = null;
             else if (update.EndpointId == signalEndpoint) { samples = 0; rate = 0; signalGeneration = null; calibratedSamples.Clear(); unit = ""; }
+            else if (update.EndpointId == profile?.BoxOutput?.EndpointId) { boxPayload = null; rawBoxJson = null; detection = null; boxSequence = 0; }
         }
         var frame = update.Clone();
         string? file = null;
@@ -149,10 +162,22 @@ public sealed class CaptureArchive : IClientCaptureArchive
                 if (update.DataDescriptor?.Shape != "image") throw new InvalidDataException("缺少图片描述符。");
                 file = $"{fileStem}_{(update.EndpointId == originalEndpoint ? "原图" : "推理图")}_{update.Sequence}.png";
                 ImageFile.WritePng(update.Image, Path.Combine(DirectoryPath, file));
-                if (update.EndpointId == originalEndpoint) original = file; else overlay = file;
+                if (update.EndpointId == originalEndpoint) { original = file; originalWidth = update.Image.Width; originalHeight = update.Image.Height; } else overlay = file;
                 frame.Image.Pixels = ByteString.Empty;
                 break;
             case DataUpdate.PayloadOneofCase.Scalar:
+                if (profile?.BoxOutput is { } boxes && update.EndpointId == boxes.EndpointId)
+                {
+                    if (update.Scalar.ValueCase == Scalar.ValueOneofCase.None && scope.Ends) break;
+                    // Save the received content even if subsequent decoding or geometry checks fail.
+                    rawBoxJson = update.Scalar.ValueCase == Scalar.ValueOneofCase.Text ? update.Scalar.Text : JsonFormatter.Default.Format(update.Scalar);
+                    boxPayload = null; detection = null;
+                    boxSequence = update.Sequence;
+                    WriteDetectionJson(false, "等待完整波形、原图及框列表结束边界");
+                    boxPayload = boxDecoder.Decode(update, boxes);
+                    WriteDetectionJson(false, "等待完整波形、原图及框列表结束边界");
+                    break;
+                }
                 if (update.EndpointId != predictionEndpoint) throw new InvalidDataException("结果端点不匹配。");
                 if (update.Scalar.ValueCase != Scalar.ValueOneofCase.None || !scope.Ends) passed = update.Scalar.ValueCase switch
                 {
@@ -195,15 +220,27 @@ public sealed class CaptureArchive : IClientCaptureArchive
         using var header = JsonDocument.Parse(JsonFormatter.Default.Format(frame));
         metadata.WriteLine(JsonSerializer.Serialize(new { file, tdms_group = !writeTdms || update.Signal is null ? null : $"frame_{update.Sequence}", sample_count = update.Signal?.Samples.Count, update = header.RootElement }));
         if (!endpoints.Values.All(x => x.Ended)) return;
-        if (original is null || overlay is null || passed is null) throw new InvalidDataException("原图、推理图或布尔结果缺失。");
         if (samples == 0 || rate <= 0 || Math.Abs(samples - rate * 3) > 1) throw new InvalidDataException($"采集长度不是 3 秒：{samples} 点 / {rate} Hz。");
+        if (profile?.BoxOutput is { } boxContract)
+        {
+            if (original is null || boxPayload is null) throw new InvalidDataException("原图或框列表缺失；未收到列表不能视为无检测框。");
+            if (boxPayload.ImageWidth is {} w && w != originalWidth || boxPayload.ImageHeight is {} h && h != originalHeight)
+                throw new InvalidDataException("框列表参考图尺寸与本次原图不匹配。");
+            detection = DetectionReviewer.Evaluate(boxPayload.Boxes, boxPayload.Coordinates, originalWidth, originalHeight, boxContract.Rules, boxContract.Geometry, boxContract.ClipToImage);
+            overlay = fileStem + "_推理图.png";
+            DetectionOverlayRenderer.Write(Path.Combine(DirectoryPath, original), Path.Combine(DirectoryPath, overlay), detection);
+            passed = detection.Passed;
+            WriteDetectionJson(true, null);
+        }
+        if (original is null || overlay is null || passed is null) throw new InvalidDataException("原图、推理图或布尔结果缺失。");
         tdms?.Flush(true);tdms?.Dispose();tdms=null;
         metadata.Flush(); ((FileStream)metadata.BaseStream).Flush(true); metadata.Dispose();
         WriteManifest(true, null);
         finalized = true;
         done.TrySetResult(new CaptureResult(direction, runId, scopeId, passed.Value,
             Path.Combine(DirectoryPath, original), Path.Combine(DirectoryPath, overlay), DirectoryPath, samples, rate)
-            { CalibratedSamples = calibratedSamples.ToArray(), Unit = unit,DataFile=writeTdms ? DataFilePath : "" });
+            { CalibratedSamples = calibratedSamples.ToArray(), Unit = unit,DataFile=writeTdms ? DataFilePath : "",
+                Detection = detection, DetectionJson = detection is null ? "" : Path.Combine(DirectoryPath, fileStem + ".json") });
     }
 
     public void Fail(Exception error)
@@ -213,6 +250,8 @@ public sealed class CaptureArchive : IClientCaptureArchive
         List<Exception> errors=[error];
         try {tdms?.Dispose();}catch(Exception ex){errors.Add(ex);}finally{tdms=null;}
         try {metadata.Dispose();}catch(Exception ex){errors.Add(ex);}
+        if (profile?.BoxOutput is not null && File.Exists(Path.Combine(DirectoryPath, fileStem + ".json")))
+            try { WriteDetectionJson(false, error.Message); } catch (Exception ex) { errors.Add(ex); }
         try {WriteManifest(false,error.Message);}catch(Exception ex){errors.Add(ex);}
         done.TrySetException(errors.Count==1?error:new AggregateException(errors));
     }
@@ -224,10 +263,30 @@ public sealed class CaptureArchive : IClientCaptureArchive
             complete, reason, serial_number = sn, direction = direction.ToString(), run_id = runId, scope_id = scopeId,
             contract_hash = contractHash, samples, sample_rate_hz = rate, passed, original, overlay,data_file=writeTdms ? tdmsFileName : null, native_archive_reference=writeTdms ? null : "native-archive.json",
             native_archive_complete=writeTdms ? (bool?)null : false,
+            detection_mode = profile?.BoxOutput is null ? "legacy-passed" : "host-box-review-v1",
+            detection_json = rawBoxJson is null ? null : fileStem + ".json",
             endpoints = endpoints.ToDictionary(x => x.Key, x => new { started = x.Value.Started, ended = x.Value.Ended })
         }, new JsonSerializerOptions { WriteIndented = true });
         using (var file = new FileStream(temp, FileMode.Create)) { file.Write(bytes); file.Flush(true); }
         File.Move(temp, Path.Combine(DirectoryPath, "capture.json"), overwrite: true);
+    }
+    private void WriteDetectionJson(bool complete, string? error)
+    {
+        string path = Path.Combine(DirectoryPath, fileStem + ".json"), temp = path + ".tmp";
+        var document = new
+        {
+            schemaVersion = 1, complete, error, station = profile?.Station.ToString(),
+            channel = profile?.Channel, direction = direction.ToString(),
+            runId, scopeId, contractHash, dataFile = tdmsFileName, overlay,
+            endpoint = profile?.BoxOutput?.EndpointId, sequence = boxSequence,
+            generation = profile?.BoxOutput is { } contract && generations.TryGetValue(contract.EndpointId, out var generation) ? generation : null,
+            original, imageWidth = originalWidth, imageHeight = originalHeight,
+            coordinates = profile?.BoxOutput?.Coordinates, rawPayload = rawBoxJson, rawBoxes = boxPayload?.Boxes,
+            detection, rules = profile?.BoxOutput?.Rules, geometry = profile?.BoxOutput?.Geometry
+        };
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonDetectionBoxDecoder.JsonOptions);
+        using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None)) { output.Write(bytes); output.Flush(true); }
+        File.Move(temp, path, overwrite: true);
     }
     public void Dispose() { if (!finalized) Fail(new OperationCanceledException("采集未完成。")); }
     private static string ReserveDirectory(string root,string name)

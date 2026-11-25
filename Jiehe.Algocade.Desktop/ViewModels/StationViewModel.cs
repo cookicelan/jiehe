@@ -20,8 +20,9 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
     public Bitmap? OverlayImage => overlay;
     public Bitmap? Image => SelectedImage == 0 ? original : overlay;
     public string ImageStatus { get => imageStatus; private set => Set(ref imageStatus, value); }
-    public string Detail { get => detail; private set => Set(ref detail, value); }
-    public string Scope { get => scope; private set => Set(ref scope, value); }
+    public string Detail { get => detail; private set { if (Set(ref detail, value)) Changed(nameof(DetailTooltip)); } }
+    public string Scope { get => scope; private set { if (Set(ref scope, value)) Changed(nameof(DetailTooltip)); } }
+    public string DetailTooltip => Detail + Environment.NewLine + Scope;
     public bool? Passed { get; private set; }
     public void ResetCycle() { ClearImages(); Passed=null; Scope=""; ImageStatus="待采集"; Detail="尚无数据"; }
     public void BeginCapture()
@@ -39,7 +40,8 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
         Scope = result.ScopeId;
         Passed=result.Passed; ImageStatus = "时频图：" + (result.Passed ? "OK" : "NG") + " · 已保存";
         Detail = $"{DateTime.Now:HH:mm:ss} · {result.Samples}点 / {result.SampleRate:0}Hz" +
-            (timing is null ? "" : $" · 接收 {timing.WaveformWallMs:F0}ms · 全部 {timing.CompleteAndFlushMs:F0}ms");
+            (timing is null ? "" : $" · 接收 {timing.WaveformWallMs:F0}ms · 全部 {timing.CompleteAndFlushMs:F0}ms") +
+            (result.Detection is { } detection ? " · " + detection.Reason : "");
     }
     public void Fail(string message, bool cancelled)
     { ImageStatus = cancelled ? "已取消" : "本次异常"; Detail = message; }
@@ -64,7 +66,7 @@ public sealed class StationViewModel(StationId station) : ObservableObject, IDis
     private bool analysisPending, cycleActive, cycleFailed;
     public string AnalysisId { get; private set; }="";
     public StationId Station { get; } = station;
-    public string Title => Station == StationId.A ? "A 工位 / CH1" : "B 工位 / CH2";
+    public string Title => Station == StationId.A ? "A 工位 / CH0" : "B 工位 / CH1";
     public DirectionViewModel Forward { get; } = new("正转时频图");
     public DirectionViewModel Reverse { get; } = new("反转时频图");
     public bool IsSelected { get => selected; private set { if (Set(ref selected, value)) Changed(nameof(PanelBrush)); } }
@@ -98,7 +100,7 @@ public sealed class StationViewModel(StationId station) : ObservableObject, IDis
             return analysisPending?"分析中":StageText;
         }
     }
-    public string SvmText => "SVM："+(svm?.Error is not null?"异常":svm?.Passed is not null?
+    public string SvmText => "综合指标分类："+(svm?.Error is not null?"异常":svm?.Passed is not null?
         (string.IsNullOrEmpty(svm.Detail)?(svm.Passed==true?"OK":"NG"):svm.Detail):analysisPending?"推理中":cycleFailed?"未完成":"待推理");
     public IBrush SvmBrush=>svm?.Error is not null?Brushes.DarkGoldenrod:svm?.Passed==false?Brushes.Firebrick:svm?.Passed==true?Brushes.SeaGreen:Brushes.SlateGray;
     public IBrush ResultBrush => Result=="OK"?Brushes.SeaGreen:Result=="NG"?Brushes.Firebrick:Result=="未判定"?Brushes.DarkGoldenrod:RunStage switch

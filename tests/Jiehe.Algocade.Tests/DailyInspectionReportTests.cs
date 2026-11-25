@@ -35,7 +35,7 @@ public sealed class DailyInspectionReportTests
         Assert.Equal(2,cells.Count);
         Assert.Equal(new[]{"数据名字","原始标签","电机型号","产线","电机系列","工位","总判定"},new[]{"A","B","C","D","E","F","G"}.Select(column=>cells[0][column]));
         Assert.Equal(16,cells[0].Count);Assert.DoesNotContain(cells[0].Values,x=>x.Contains("路径"));
-        Assert.Contains("SVM",cells[0]["I"]);Assert.Contains("DETR",cells[0]["J"]);
+        Assert.Equal("综合指标分类分数",cells[0]["I"]);Assert.Equal("目标检测判定",cells[0]["J"]);
         Assert.Equal("OK",cells[1]["B"]);Assert.Equal("01060732001",cells[1]["C"]);Assert.Equal("高置信NG",cells[1]["H"]);
         Assert.Equal("1.234567890123",cells[1]["I"]);Assert.Equal("OK",cells[1]["J"]);Assert.Equal("NG",cells[1]["G"]);Assert.Equal("A工位",cells[1]["F"]);Assert.Equal("NG",cells[1]["N"]);
         using var zip=ZipFile.OpenRead(Workbook(temp));using var stream=zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();var xml=XDocument.Load(stream);XNamespace ns=xml.Root!.Name.Namespace;
@@ -94,7 +94,7 @@ public sealed class DailyInspectionReportTests
     [Fact] public async Task ModelErrorAndCancelledAnalysisStayUnjudgedWithEmptyScore()
     {
         using var temp=new Scratch();await using var report=new DailyInspectionReport(_=>{});
-        report.Record(Result(temp) with{Svm=new(null,Error:"软件关闭，SVM尚未完成。"),Cancelled=true});await report.FlushAsync();var row=Cells(Workbook(temp))[1];
+        report.Record(Result(temp) with{Svm=new(null,Error:"软件关闭，综合指标分类尚未完成。"),Cancelled=true});await report.FlushAsync();var row=Cells(Workbook(temp))[1];
         Assert.Equal("未判定",row["G"]);Assert.Equal("未判定",row["N"]);Assert.Equal("",row["I"]);Assert.Contains("尚未完成",row["O"]);
     }
     [Fact] public async Task IncompletePairRecordsAvailableDirectionAndCannotBecomeOk()

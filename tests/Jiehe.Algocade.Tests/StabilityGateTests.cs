@@ -78,7 +78,7 @@ public sealed class StabilityGateUiTests
             Assert.Equal(0,runtimes[0].Triggers);Assert.Null(audios[0].SelectedStation);Assert.Empty(model.A.Waveform);Assert.False(model.CanListen);
             Assert.True(card.ReadOutput(1));Assert.Equal("传感器判稳中",window.FindControl<StationPanel>("StationA")!.FindControl<TextBlock>("StationRunState")!.Text);
             Save(window,"stage-stabilizing-1280.png");runtimes[0].AutoContinuousValue=.001;runtimes[0].AutoContinuousSlope=0;
-            await CoordinatorTests.Wait(()=>{model.Refresh();return runtimes[0].Triggers==1&&audios[0].Heard.Count>0;});
+            await CoordinatorTests.Wait(()=>{model.Refresh();return runtimes[0].Triggers==1&&audios[0].Heard.Count>0&&model.A.Waveform.Length>0;});
             Assert.Equal(StationRunStage.ForwardCapturing,model.A.RunStage);Assert.True(model.CanListen);Assert.Equal(StationId.A,audios[0].SelectedStation);Assert.NotEmpty(model.A.Waveform);
             Save(window,"stage-forward-listening-1280.png");runtimes[0].OmitSignal=false;runtimes[0].Publish(Frames.Frame(runtimes[0].Profile!.Signal));
             await CoordinatorTests.Wait(()=>{model.Refresh();return model.A.RunStage==StationRunStage.Changeover;});

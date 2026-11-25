@@ -2,7 +2,7 @@
   "schema_version": 1,
   "protocol_package": "algocade.workflow.v1",
   "runtime_service": "algocade.workflow.v1.WorkflowRuntime",
-  "contract_hash": "efe220a9dbd7c8bd92e9130ef57bf682154d9beb1d23d6790d7e12ba0fc817bb",
+  "contract_hash": "64ee46c3e5c54e1b4905671b1215e1fa8619e3b6764c07bfa07512a1d5097f7f",
   "workflow": {
     "display_name": "\u6377\u548C\u7535\u673A_\u5DE6\u5DE5\u4F4D",
     "description": "",
@@ -78,17 +78,17 @@
   "public_outputs": [],
   "observations": [
     {
-      "agent_key": "observation_2db00035b83e433fb6a639a4783a1f5d",
-      "display_name": "ONNX \u63A8\u7406 \u00B7 \u53E0\u52A0\u56FE\u50CF",
+      "agent_key": "observation_57a09e303ffe4da3bd31c37a9399b6b9",
+      "display_name": "ONNX \u63A8\u7406 \u00B7 \u68C0\u6D4B\u6846",
       "kind": "Observation",
-      "endpoint_id": "2db00035-b83e-433f-b6a6-39a4783a1f5d",
-      "rpc_method": "Observe_Recording_2db00035b83e433fb6a639a4783a1f5d",
-      "declared_type": "image",
+      "endpoint_id": "57a09e30-3ffe-4da3-bd31-c37a9399b6b9",
+      "rpc_method": "Observe_Recording_57a09e303ffe4da3bd31c37a9399b6b9",
+      "declared_type": "scoped-string",
       "select_in_prepare": true,
       "public_scalar_may_omit_descriptor": false,
       "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
       "possible_stream_types": [
-        "image"
+        "scoped-string"
       ]
     },
     {
@@ -103,23 +103,6 @@
       "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
       "possible_stream_types": [
         "image"
-      ]
-    },
-    {
-      "agent_key": "observation_a04accef7b87493cb5d6cbc306b9a539",
-      "display_name": "ONNX \u63A8\u7406 \u00B7 \u901A\u8FC7",
-      "kind": "Observation",
-      "endpoint_id": "a04accef-7b87-493c-b5d6-cbc306b9a539",
-      "rpc_method": "Observe_Recording_a04accef7b87493cb5d6cbc306b9a539",
-      "declared_type": "bool",
-      "value_contract": {
-        "cardinality": "ExactlyOne"
-      },
-      "select_in_prepare": true,
-      "public_scalar_may_omit_descriptor": false,
-      "rendering_policy": "Read payload oneof; structured data uses runtime data_descriptor, never display_name.",
-      "possible_stream_types": [
-        "bool"
       ]
     },
     {

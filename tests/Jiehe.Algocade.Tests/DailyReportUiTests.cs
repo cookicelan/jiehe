@@ -22,7 +22,7 @@ public sealed class DailyReportUiTests
             using var card=new SimulatedMotion();var svm=new MemorySvm{Hook=_=>Task.FromResult(new SvmResult(false,1.25,"高置信NG"))};
             await using var model=new MainWindowViewModel(path,(p,s)=>new BenchClient(temp.Path,s.StorageRoot,p,
                 transport:new FakeRuntime{Profile=p,AutoContinuous=true,ThreeSecondSvmSignal=true,FixedPrediction=true},audio:new MemoryAudio()),_=>card,svm);
-            await model.StartCollectionAsync();await CoordinatorTests.Wait(()=>{model.Refresh();return model.A.SvmText=="SVM：高置信NG"&&model.B.SvmText=="SVM：高置信NG";});
+            await model.StartCollectionAsync();await CoordinatorTests.Wait(()=>{model.Refresh();return model.A.SvmText=="综合指标分类：高置信NG"&&model.B.SvmText=="综合指标分类：高置信NG";});
             await model.DisposeAsync();Assert.Equal(4,model.Completed);Assert.Equal(2,svm.Calls);
             string workbook=Assert.Single(Directory.GetFiles(Path.Combine(temp.Path,"采集"),"推理结果.xlsx",SearchOption.AllDirectories));
             var rows=DailyInspectionReportTests.Cells(workbook);Assert.Equal(3,rows.Count);

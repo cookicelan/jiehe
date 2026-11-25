@@ -16,8 +16,8 @@ public sealed partial class MainWindow : Window
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "选择SVM模型", AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("SVM模型") { Patterns = ["*.joblib"] }]
+                Title = "选择综合指标分类模型", AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("综合指标分类模型") { Patterns = ["*.joblib"] }]
             });
             if (model.CaptureSettingsEnabled && files.Count > 0 && files[0].TryGetLocalPath() is {} path) model.SvmModelPath = path;
         }

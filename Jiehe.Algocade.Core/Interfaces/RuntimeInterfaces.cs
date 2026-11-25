@@ -27,7 +27,7 @@ public interface ISvmInference : IAsyncDisposable
     Task<SvmResult> InferAsync(double[] forward, double[] reverse, double sampleRate, CancellationToken ct);
     Task<SvmResult> InferAsync(double[] forward, double[] reverse, double sampleRate, string modelPath, CancellationToken ct)
         => string.IsNullOrEmpty(modelPath) ? InferAsync(forward, reverse, sampleRate, ct)
-            : throw new NotSupportedException("当前SVM推理器不支持指定模型文件。");
+            : throw new NotSupportedException("当前综合指标分类推理器不支持指定模型文件。");
 }
 public interface IInspectionRepository
 {

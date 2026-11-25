@@ -153,13 +153,24 @@ internal static class EditableDailyWorkbook
         string[] result=new string[headers.Length];
         for(int i=0;i<headers.Length;i++)
         {
-            var matches=cells.Where(c=>Text(c,shared)==headers[i]).ToArray();
+            var matches=cells.Where(c=>NormalizeHeader(Text(c,shared))==headers[i]).ToArray();
             if(matches.Length>1)throw new InvalidDataException("Excel表头有重复列："+headers[i]);
             result[i]=matches.Length==1?Column(matches[0]):((char)('A'+i)).ToString();
         }
         if(result.Distinct().Count()!=headers.Length)throw new InvalidDataException("Excel表头位置存在歧义，请保留原有列名以支持调整列顺序。");
         return result;
     }
+
+    private static string NormalizeHeader(string header) => header switch
+    {
+        "异常指数模型判定（SVM六段）" => "综合指标分类六段结果",
+        "异常指数模型分数（SVM）" => "综合指标分类分数",
+        "突变异音模型判定（DETR）" => "目标检测判定",
+        "突变异音正转判定" => "目标检测正转判定",
+        "突变异音反转判定" => "目标检测反转判定",
+        "SVM判定" => "综合指标分类判定",
+        _ => header
+    };
     private static string Text(XElement cell,string[] shared)
     {
         if((string?)cell.Attribute("t")=="s")return shared[int.Parse(cell.Element(SheetNs+"v")!.Value,CultureInfo.InvariantCulture)];

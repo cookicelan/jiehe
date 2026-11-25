@@ -149,8 +149,8 @@ public sealed class DailyInspectionReport : IAsyncDisposable
 
     // Native .NET OOXML output keeps customer installations independent of Excel, Python and report packages.
     private const string MainNs="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-    private static readonly string[] Headers=["数据名字","原始标签","电机型号","产线","电机系列","工位","总判定","异常指数模型判定（SVM六段）","异常指数模型分数（SVM）",
-        "突变异音模型判定（DETR）","突变异音正转判定","突变异音反转判定","采集时间","SVM判定","异常信息","检测编号"];
+    private static readonly string[] Headers=["数据名字","原始标签","电机型号","产线","电机系列","工位","总判定","综合指标分类六段结果","综合指标分类分数",
+        "目标检测判定","目标检测正转判定","目标检测反转判定","采集时间","综合指标分类判定","异常信息","检测编号"];
     private static void WriteWorkbook(string path,string journal,List<Row> rows)
     {
         if(File.Exists(path))

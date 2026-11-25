@@ -58,6 +58,8 @@ public sealed class NativeCapturePublisherTests
             Assert.False(File.Exists(Path.Combine(capture.Directory, "run.json")));
             Assert.False(Directory.Exists(Path.Combine(capture.Directory, "image")));
             using var reference = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(capture.Directory,"native-archive.json")));
+            Assert.Equal("CH0", reference.RootElement.GetProperty("channel").GetString());
+            Assert.Equal("触发采集 · CH1", reference.RootElement.GetProperty("source_channel_display_name").GetString());
             Assert.Equal(Path.GetFileName(NativeTdmsSplitter.DataFile(capture)), reference.RootElement.GetProperty("data_file").GetString());
             Assert.Equal(capture.ScopeId, reference.RootElement.GetProperty("scope_id").GetString());
             using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(capture.Directory,"capture.json")));

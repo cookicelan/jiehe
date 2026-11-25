@@ -109,15 +109,16 @@ public sealed class BenchTests
     [Theory] [InlineData(StationId.A)] [InlineData(StationId.B)]
     public void ProfilesExactlyMatchAuthorExportsAndSharedWireMessages(StationId station)
     {
-        var p = WorkflowProfile.For(station);
+        var p = WorkflowProfile.CurrentDetectionExport(station);
         string path = Path.Combine(AppContext.BaseDirectory, "AlgocadeProject", Path.ChangeExtension(p.Workflow, ".contract.json"));
         using var json = JsonDocument.Parse(File.ReadAllBytes(path));
         Assert.Equal(p.Hash, json.RootElement.GetProperty("contract_hash").GetString());
         var exported = json.RootElement.GetProperty("observations").EnumerateArray().Select(x => x.GetProperty("endpoint_id").GetString()).ToArray();
-        Assert.All(p.ObservationIds, id => Assert.Contains(id, exported)); Assert.Equal(5, p.ObservationIds.Distinct().Count());
+        Assert.All(p.ObservationIds, id => Assert.Contains(id, exported)); Assert.Equal(4, p.ObservationIds.Distinct().Count());
         var root = Path.GetDirectoryName(path)!;
         string Shared(string name) => System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(root, name)).Split("service WorkflowRuntime")[0], @"//[^\r\n]*|\s+", "");
-        Assert.Equal(Shared("捷和电机.proto"), Shared(Path.ChangeExtension(p.Workflow, ".proto")));
+        Assert.Equal(Shared("捷和电机_左工位.proto"), Shared(Path.ChangeExtension(p.Workflow, ".proto")));
+        Assert.Equal("real", global::Algocade.Workflow.Protocol.SignalBatch.Descriptor.FindFieldByNumber(11).Name);
         Assert.Equal(station == StationId.A ? "d87a68ad-8fc8-407d-93ac-795aa5910878" : "cd409bd1-2c5e-4b0b-ba97-dc1bf7263e98", p.Continuous);
         Assert.Equal(p.Hash, RuntimeProcess.ParseReady("ALGOCADE_READY http://127.0.0.1:12345 " + p.Hash, p.Hash) is not null ? p.Hash : "");
         Assert.Throws<InvalidDataException>(() => RuntimeProcess.ParseReady("ALGOCADE_READY http://127.0.0.1:12345 " + p.Hash));
