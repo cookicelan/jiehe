@@ -22,8 +22,10 @@ public sealed record BenchSettings
     public CaptureLabelHistory? LabelHistory { get; init; }
     public MotionSettings Motion { get; init; }=new();
     public SvmSettings Svm { get; init; } = new();
+    public DetectionSettings Detection { get; init; } = new();
     public void Validate()
     {
+        if (Detection is null) throw new ArgumentException("目标检测二次判定参数不能为空。"); Detection.Validate();
         if (Svm is null) throw new ArgumentException("综合指标分类参数不能为空。"); Svm.Validate();
         if(Labels is null)throw new ArgumentException("采集标签不能为空。");Labels.Validate();LabelHistory?.Validate();
         if(Motion is null)throw new ArgumentException("运动参数不能为空。");Motion.Validate();

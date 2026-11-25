@@ -110,6 +110,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         ForwardWaitSeconds=value.ForwardWaitSeconds;ReverseWaitSeconds=value.ReverseWaitSeconds;
         InitializeLabels(value);
         InitializeSvmSettings(value.Svm);
+        InitializeDetectionSettings(value.Detection);
         InitializeMotion(value.Motion,motionFactory);
         try { fileLog = new SessionFileLog(Path.Combine(value.StorageRoot,"logs")); }
         catch (Exception ex)
@@ -143,12 +144,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private static IBenchClient CreateBenchClient(WorkflowProfile profile, BenchSettings settings)
     {
         string project = Path.Combine(AppContext.BaseDirectory, "AlgocadeProject");
-        return new BenchClient(project, settings.StorageRoot, DetectionPipelineConfiguration.Resolve(project, WorkflowProfile.CurrentDetectionExport(profile.Station)), settings.LateThresholdMs,
+        var selected = DetectionPipelineConfiguration.Resolve(project, WorkflowProfile.CurrentDetectionExport(profile.Station));
+        if(selected.BoxOutput is {} output) selected = selected with { BoxOutput = output with { Rules = settings.Detection.ToRules() } };
+        return new BenchClient(project, settings.StorageRoot, selected, settings.LateThresholdMs,
             nativeArchiveRoot: Path.Combine(settings.StorageRoot, "采集", ".Algocade暂存"));
     }
     private static string storePath(string? path)=>path??BenchSettingsStore.DefaultPath;
     private BenchSettings SnapshotSettings() => new() { Station = SelectedStation, RepeatCount = RepeatCount, AutoRounds=AutoRounds,
-        IntervalSeconds = IntervalSeconds, LateThresholdMs = LateThresholdMs, StorageRoot = StorageRoot, TestLabel = TestLabel, Volume = Volume / 100,ListeningGain=ListeningGain,StabilityTimeoutSeconds=StabilityTimeoutSeconds,ForwardWaitSeconds=ForwardWaitSeconds,ReverseWaitSeconds=ReverseWaitSeconds,Motion=MotionSettingsSnapshot(),Labels=SnapshotLabels(),LabelHistory=SnapshotLabelHistory(),Svm=SnapshotSvmSettings() };
+        IntervalSeconds = IntervalSeconds, LateThresholdMs = LateThresholdMs, StorageRoot = StorageRoot, TestLabel = TestLabel, Volume = Volume / 100,ListeningGain=ListeningGain,StabilityTimeoutSeconds=StabilityTimeoutSeconds,ForwardWaitSeconds=ForwardWaitSeconds,ReverseWaitSeconds=ReverseWaitSeconds,Motion=MotionSettingsSnapshot(),Labels=SnapshotLabels(),LabelHistory=SnapshotLabelHistory(),Svm=SnapshotSvmSettings(),Detection=SnapshotDetectionSettings() };
     private void RefreshCommands()
     {
         foreach(var catalog in LabelCatalogs)catalog.Refresh();
@@ -205,6 +208,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     {
         var settings = SnapshotSettings(); settings.Validate(); store.Save(settings);
         var value = client!; int count = settings.RepeatCount;
+        value.ConfigureDetection(settings.Detection.ToRules());
         var dataDirection = SelectedDirection == 0 ? MotorDirection.Forward : MotorDirection.Reverse;
         var target = Station(value.Profile.Station);
         testing = true; repetitions = new(); RefreshCommands();
@@ -339,6 +343,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 await ReleaseAutomaticClientAsync();ct.ThrowIfCancellationRequested();
                 value=factory(WorkflowProfile.For(which),settings);client=value;value.Message+=Log;
             }
+            value.ConfigureDetection(settings.Detection.ToRules());
             if(!value.IsReady)await value.ConnectAsync(ct);
             connectMs=total.Elapsed.TotalMilliseconds;connected=true;DiagnosticDirectory=value.DiagnosticDirectory;
             value.Listen(EffectiveListening,Volume/100,ListeningGain);RefreshPanels();

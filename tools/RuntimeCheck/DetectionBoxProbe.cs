@@ -40,6 +40,7 @@ internal static class DetectionBoxProbe
         var station = args[2] switch { "left" => StationId.A, "right" => StationId.B, _ => throw new ArgumentException("工位须为left或right") };
         string project = Path.GetFullPath(args[1]), output = Path.GetFullPath(args[3]);
         var profile = DetectionPipelineConfiguration.Resolve(project, WorkflowProfile.CurrentDetectionExport(station));
+        if(profile.BoxOutput is {} detectionOutput) profile = profile with { BoxOutput = detectionOutput with { Rules = new DetectionSettings().ToRules() } };
         await using var client = new BenchClient(project, output, profile, nativeArchiveRoot: Path.Combine(output,"native-staging"));
         client.Message += Console.WriteLine;
         using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(70));
@@ -49,7 +50,7 @@ internal static class DetectionBoxProbe
         {
             var result = await client.CaptureAsync("OK_接口验证_未指定系列_未指定产线_" + DateTime.Now.ToString("yyyyMMdd_HHmmss"), direction, budget.Token);
             captures.Add(result);
-            if (result.Samples != 153600 || result.SampleRate != 51200 || !File.Exists(result.DetectionJson) || !File.Exists(result.OverlayImage))
+            if (result.Samples != 153600 || result.SampleRate != 51200 || result.Detection?.SecondaryApplied != true || !File.Exists(result.DetectionJson) || !File.Exists(result.OverlayImage))
                 throw new InvalidDataException("实际波形、框JSON或重绘图检查失败。");
         }
         await client.DisposeAsync();

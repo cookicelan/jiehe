@@ -13,6 +13,9 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
     private Bitmap? original, overlay;
     private int selectedImage = 1;
     private string imageStatus = "待采集", detail = "尚无数据", scope = "";
+    private string detectionSummary = "二次判定：待采集", detectionDetails = "尚无检测框";
+    public string DetectionSummary { get => detectionSummary; private set => Set(ref detectionSummary, value); }
+    public string DetectionDetails { get => detectionDetails; private set => Set(ref detectionDetails, value); }
     public string Title { get; } = title;
     public IReadOnlyList<string> ImageOptions { get; } = ["原始图", "推理图"];
     public int SelectedImage { get => selectedImage; set { if (Set(ref selectedImage, value)) Changed(nameof(Image)); } }
@@ -24,10 +27,11 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
     public string Scope { get => scope; private set { if (Set(ref scope, value)) Changed(nameof(DetailTooltip)); } }
     public string DetailTooltip => Detail + Environment.NewLine + Scope;
     public bool? Passed { get; private set; }
-    public void ResetCycle() { ClearImages(); Passed=null; Scope=""; ImageStatus="待采集"; Detail="尚无数据"; }
+    public void ResetCycle() { ClearImages(); Passed=null; Scope=""; ImageStatus="待采集"; Detail="尚无数据"; DetectionSummary="二次判定：待采集"; DetectionDetails="尚无检测框"; }
     public void BeginCapture()
     {
         ClearImages(); Passed=null; Scope = ""; ImageStatus = "采集中"; Detail = "等待本次波形、图片和工程结果";
+        DetectionSummary="二次判定：等待检测框"; DetectionDetails="本轮尚未完成检测";
     }
     public void Complete(CaptureResult result, CaptureTiming? timing)
     {
@@ -39,12 +43,21 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
         Changed(nameof(OriginalImage)); Changed(nameof(OverlayImage)); Changed(nameof(Image));
         Scope = result.ScopeId;
         Passed=result.Passed; ImageStatus = "时频图：" + (result.Passed ? "OK" : "NG") + " · 已保存";
+        if(result.Detection is {} review)
+        {
+            DetectionSummary = review.SecondaryApplied
+                ? $"原始框 {review.NormalizedBoxes.Length} → 候选框 {review.Candidates.Count(c=>c.Accepted)} → 独立事件 {review.EventCount} → 二次判定 {(review.Passed?"OK":"NG")}"
+                : $"原始框 {review.NormalizedBoxes.Length} · 二次判定已关闭 · 原模型{(review.Passed?"OK":"NG")}";
+            DetectionDetails = review.Reason + Environment.NewLine + "参数版本：" + (review.Rules?.CalibrationId ?? "未启用") + Environment.NewLine +
+                string.Join(Environment.NewLine, review.Candidates.Select(c=>$"框{c.BoxIndex+1}：时间{c.EndSeconds-c.StartSeconds:0.000}s；频带{c.FrequencySpan:P1}；面积{c.Area:P2}；{c.Reason}"));
+        }
+        else { DetectionSummary="二次判定：未提供检测框"; DetectionDetails="当前结果仅含原模型判定"; }
         Detail = $"{DateTime.Now:HH:mm:ss} · {result.Samples}点 / {result.SampleRate:0}Hz" +
             (timing is null ? "" : $" · 接收 {timing.WaveformWallMs:F0}ms · 全部 {timing.CompleteAndFlushMs:F0}ms") +
             (result.Detection is { } detection ? " · " + detection.Reason : "");
     }
     public void Fail(string message, bool cancelled)
-    { ImageStatus = cancelled ? "已取消" : "本次异常"; Detail = message; }
+    { ImageStatus = cancelled ? "已取消" : "本次异常"; Detail = message; DetectionSummary="二次判定：未完成"; DetectionDetails=message; }
     private void ClearImages()
     {
         var previousOriginal = original; var previousOverlay = overlay; original = overlay = null;

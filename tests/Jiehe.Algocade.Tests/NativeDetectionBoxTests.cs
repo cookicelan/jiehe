@@ -44,7 +44,7 @@ public sealed class NativeDetectionBoxTests
         {
             Assert.Equal(-1, raw.Boxes[0].Y1); Assert.Equal(257, raw.Boxes[0].Y2);
             Assert.Equal(0, result.NormalizedBoxes[0].Y1); Assert.Equal(1, result.NormalizedBoxes[0].Y2);
-            Assert.Contains("未标定", result.Reason);
+            Assert.Contains("已关闭", result.Reason);
         }
     }
     [Fact] public void CalibratedNativeBoxesUseIndependentEventsAfterClipping()

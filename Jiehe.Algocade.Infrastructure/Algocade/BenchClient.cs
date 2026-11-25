@@ -31,6 +31,7 @@ public interface IBenchClient : IAsyncDisposable
     event Action<MotorDirection>? CaptureStarted;
     string StabilityStatus { get; }
     void ResetStability();
+    void ConfigureDetection(DetectionRules? rules) { }
     Task ConnectAsync(CancellationToken ct);
     Task ConnectIdleAsync(CancellationToken ct);
     Task<CaptureResult> CaptureAsync(string serial, MotorDirection direction, CancellationToken ct);
@@ -56,6 +57,7 @@ public sealed class BenchClient : IBenchClient
     private DateTimeOffset? last;
     private string? error;
     private Task<CaptureResult>? captureTask;
+    private DetectionRules? detectionRules;
     public CaptureTiming? LastTiming { get; private set; }
     public WorkflowProfile Profile { get; }
     public BenchDiagnostics Diagnostics { get; }
@@ -81,11 +83,28 @@ public sealed class BenchClient : IBenchClient
     {
         this.nativeArchiveRoot = nativeArchiveRoot;
         this.root = root; Profile = profile; Diagnostics = diagnostics ?? new(lateThresholdMs: lateThresholdMs);
+        detectionRules = profile.BoxOutput?.Rules;
         this.audio = audio ?? new WindowsAudioMonitor(Diagnostics);
         session = new WorkflowSession(transport ?? new GrpcRuntimeTransport(project, archiveRoot: nativeArchiveRoot, profile: profile),
-            Dispatch, profile, nativeArchiveRoot is null ? null : (folder, serial, direction, runId, workflow) =>
-                new Jiehe.Algocade.Infrastructure.Compatibility.CaptureArchive(folder, serial, direction, runId, workflow, writeTdms: false));
+            Dispatch, profile, (folder, serial, direction, runId, workflow) =>
+                new Jiehe.Algocade.Infrastructure.Compatibility.CaptureArchive(folder, serial, direction, runId, CaptureProfile(workflow), writeTdms: nativeArchiveRoot is null));
         session.Message += Log; session.CaptureTriggering += OnCaptureTriggering;
+    }
+    private WorkflowProfile? CaptureProfile(WorkflowProfile? workflow)
+    {
+        // Called under WorkflowSession's gate: never acquire the audio/client gate in the reverse order.
+        var rules = Volatile.Read(ref detectionRules);
+        return workflow?.BoxOutput is {} output ? workflow with { BoxOutput = output with { Rules = rules } } : workflow;
+    }
+    public void ConfigureDetection(DetectionRules? rules)
+    {
+        rules?.Validate();
+        lock(gate)
+        {
+            if(closing || captureTask is {IsCompleted:false}) throw new InvalidOperationException("采集中不能修改二次判定参数。");
+            Volatile.Write(ref detectionRules, rules);
+        }
+        Log(rules is null ? "本轮目标检测二次判定已关闭。" : $"本轮目标检测二次判定已启用：{rules.CalibrationId}；时间{rules.MinDurationSeconds}–{rules.MaxDurationSeconds}s，频带{rules.MinFrequencySpan:P0}–{rules.MaxFrequencySpan:P0}，面积{rules.MinArea:P0}–{rules.MaxArea:P0}，合并间隔{rules.EventGapSeconds}s。");
     }
     private void OnCaptureTriggering()
     {
@@ -106,8 +125,8 @@ public sealed class BenchClient : IBenchClient
             if (nativeArchiveRoot is not null) Directory.CreateDirectory(nativeArchiveRoot);
             if(startData)log??=new BenchDiagnosticLog(root,Profile,Diagnostics);
             Log(Profile.BoxOutput is null ? "目标检测：沿用工程passed；框列表接口尚未启用。"
-                : Profile.BoxOutput.Rules is {} rules ? $"目标检测：上位机二次判定及重绘已启用，规则版本={rules.CalibrationId}；不订阅工程叠加图。"
-                : "目标检测：原生框列表及上位机重绘已启用；二次判定未标定，暂沿用原模型有框NG、无框OK口径。");
+                : detectionRules is {} rules ? $"目标检测：上位机二次判定及重绘已启用，规则版本={rules.CalibrationId}；不订阅工程叠加图。"
+                : "目标检测：原生框列表及上位机重绘已启用；二次判定未启用，沿用原模型有框NG、无框OK口径。");
             await (startData?session.StartAsync():session.ConnectIdleAsync()).WaitAsync(ct).ConfigureAwait(false);
             observation??=ObserveEndAsync();
         }

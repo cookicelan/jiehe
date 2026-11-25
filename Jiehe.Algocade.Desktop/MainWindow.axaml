@@ -68,6 +68,27 @@
             <ScrollViewer Name="SettingsFormScroll" Grid.Column="0" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
               <StackPanel Spacing="10">
                 <Button Name="ReconnectDevicesButton" Content="重新连接设备" Command="{Binding ReconnectDevicesCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="目标检测二次判定" FontSize="19" FontWeight="Bold" Margin="0,8,0,0" />
+                <StackPanel Name="DetectionSettingsPanel" Spacing="8" IsEnabled="{Binding CaptureSettingsEnabled}">
+                  <CheckBox Name="DetectionEnabledInput" Content="启用检测框二次判定" IsChecked="{Binding DetectionEnabled}" />
+                  <TextBlock Name="DetectionModeStatus" Text="{Binding DetectionModeText}" TextWrapping="Wrap" Foreground="#72531E" />
+                  <TextBlock Text="参数版本" />
+                  <TextBox Name="DetectionVersionInput" Text="{Binding DetectionParameterVersion, Mode=TwoWay}" />
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                    <TextBlock Text="最小时间跨度 / 秒" /><TextBlock Grid.Column="1" Text="最大时间跨度 / 秒" />
+                    <NumericUpDown Grid.Row="1" Name="DetectionMinDurationInput" Value="{Binding DetectionMinDuration}" Minimum="0" Maximum="3" Increment="0.01" FormatString="0.000" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" Name="DetectionMaxDurationInput" Value="{Binding DetectionMaxDuration}" Minimum="0" Maximum="3" Increment="0.01" FormatString="0.000" />
+                    <TextBlock Grid.Row="2" Text="最小频带跨度 / %" /><TextBlock Grid.Row="2" Grid.Column="1" Text="最大频带跨度 / %" />
+                    <NumericUpDown Grid.Row="3" Name="DetectionMinFrequencyInput" Value="{Binding DetectionMinFrequency}" Minimum="0" Maximum="100" Increment="1" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="1" Name="DetectionMaxFrequencyInput" Value="{Binding DetectionMaxFrequency}" Minimum="0" Maximum="100" Increment="1" />
+                    <TextBlock Grid.Row="4" Text="最小面积占比 / %" /><TextBlock Grid.Row="4" Grid.Column="1" Text="最大面积占比 / %" />
+                    <NumericUpDown Grid.Row="5" Name="DetectionMinAreaInput" Value="{Binding DetectionMinArea}" Minimum="0" Maximum="100" Increment="0.1" FormatString="0.0" />
+                    <NumericUpDown Grid.Row="5" Grid.Column="1" Name="DetectionMaxAreaInput" Value="{Binding DetectionMaxArea}" Minimum="0" Maximum="100" Increment="0.1" FormatString="0.0" />
+                  </Grid>
+                  <TextBlock Text="同一次卡顿的事件合并间隔 / 秒" />
+                  <NumericUpDown Name="DetectionEventGapInput" Value="{Binding DetectionEventGap}" Minimum="0" Maximum="3" Increment="0.01" FormatString="0.000" />
+                  <Button Name="SaveDetectionSettingsButton" Content="保存二次判定参数" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
                 <TextBlock Text="综合指标分类模型与归一化" FontSize="19" FontWeight="Bold" Margin="0,8,0,0" />
                 <StackPanel Spacing="8" IsEnabled="{Binding CaptureSettingsEnabled}">
                   <TextBlock Text="模型文件（留空使用本次训练的随程序模型）" />

@@ -17,7 +17,7 @@ public static class DetectionReviewer
         var boxes = raw.Select(box => Normalize(box, space, width, height, clipToImage)).ToArray();
         if (rules is null)
             return new(boxes, MergeOverlapping(boxes), [], [], boxes.Length == 0,
-                "二次判定未标定，沿用原模型口径：" + (boxes.Length == 0 ? "无框OK" : "有框NG"), null, geometry) { SecondaryApplied = false };
+                "二次判定已关闭，沿用原模型口径：" + (boxes.Length == 0 ? "无框OK" : "有框NG"), null, geometry) { SecondaryApplied = false };
         var candidates = boxes.Select((b, i) => Candidate(b, i, rules, geometry)).ToArray();
         // Merge candidate time intervals only. Frequency bands from the same instant count once.
         var events = new List<DetectionEvent>();
