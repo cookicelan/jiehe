@@ -23,10 +23,13 @@ public sealed class DetectionSettingsUiTests
                 vm.SettingsCommand.Execute(null);
                 Assert.True(window.FindControl<StackPanel>("DetectionSettingsPanel")!.IsEffectivelyVisible);
                 Assert.True(window.FindControl<CheckBox>("DetectionEnabledInput")!.IsChecked);
-                window.FindControl<NumericUpDown>("DetectionMaxDurationInput")!.Value=.25m;
-                window.FindControl<NumericUpDown>("DetectionEventGapInput")!.Value=.07m;
+                window.FindControl<NumericUpDown>("DetectionWidthInput")!.Value=25m;
+                window.FindControl<NumericUpDown>("DetectionLengthInput")!.Value=100m;
+                window.FindControl<NumericUpDown>("DetectionAreaInput")!.Value=1200m;
+                window.FindControl<NumericUpDown>("DetectionNgCountInput")!.Value=3m;
                 vm.SaveSettingsCommand.Execute(null); var saved=new BenchSettingsStore(path).Load().Detection;
-                Assert.Equal(.25,saved.MaxDurationSeconds);Assert.Equal(.07,saved.EventGapSeconds);
+                Assert.Equal(25,saved.WidthPixels);Assert.Equal(100,saved.LengthPixels);Assert.Equal(1200,saved.AreaPixels);Assert.Equal(3,saved.NgBoxCount);
+                Assert.Null(window.FindControl<Control>("DetectionVersionInput"));Assert.Null(window.FindControl<Control>("DetectionEventGapInput"));
                 string? output=Environment.GetEnvironmentVariable("JIEHE_TEST_ARTIFACTS");
                 if(!string.IsNullOrEmpty(output)){using var screenshot=window.CaptureRenderedFrame();screenshot!.Save(Path.Combine(output,"detection-parameters.png"));}
             }
@@ -54,15 +57,15 @@ public sealed class DetectionSettingsUiTests
                 return new BenchClient(temp.Path,temp.Path,p,transport:fake,audio:new MemoryAudio());
             },svm:new MemorySvm());
             vm.CaptureOnlyValidation=true;await vm.InitializeAsync(); // This client was created before the user edits parameters.
-            vm.DetectionMaxDuration=.25;await vm.StartCollectionAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            vm.DetectionLength=50;await vm.StartCollectionAsync().WaitAsync(TimeSpan.FromSeconds(15));
             await CoordinatorTests.Wait(()=>{vm.Refresh();return vm.A.Result=="OK"&&vm.B.Result=="NG";});
             Assert.Equal(4,vm.Completed); Assert.Equal(2,runtimes.Count);
-            Assert.Contains("独立事件 1",vm.A.Forward.DetectionSummary); Assert.Contains("二次判定 OK",vm.A.Forward.DetectionSummary);
-            Assert.Contains("独立事件 0",vm.A.Reverse.DetectionSummary); Assert.Contains("独立事件 2",vm.B.Forward.DetectionSummary);
-            Assert.Contains("时间",vm.B.Forward.DetectionDetails);Assert.Contains("面积",vm.B.Forward.DetectionDetails);
+            Assert.Contains("NG框 1",vm.A.Forward.DetectionSummary); Assert.Contains("二次判定 OK",vm.A.Forward.DetectionSummary);
+            Assert.Contains("NG框 1",vm.A.Reverse.DetectionSummary); Assert.Contains("NG框 2",vm.B.Forward.DetectionSummary);
+            Assert.Contains("像素",vm.B.Forward.DetectionDetails);Assert.Contains("面积",vm.B.Forward.DetectionDetails);
             string[] jsons=Directory.GetFiles(Path.Combine(temp.Path,"采集"),"*.json",SearchOption.AllDirectories).Where(p=>!new[]{"capture.json","timing.json","inspection.json"}.Contains(Path.GetFileName(p))).ToArray();
             Assert.Equal(4,jsons.Length);
-            foreach(var file in jsons){using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(file));Assert.True(json.RootElement.GetProperty("detection").GetProperty("secondaryApplied").GetBoolean());Assert.Equal(.25,json.RootElement.GetProperty("rules").GetProperty("maxDurationSeconds").GetDouble());}
+            foreach(var file in jsons){using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(file));Assert.True(json.RootElement.GetProperty("detection").GetProperty("secondaryApplied").GetBoolean());Assert.Equal(50,json.RootElement.GetProperty("rules").GetProperty("lengthPixels").GetDouble());}
             string? artifacts=Environment.GetEnvironmentVariable("JIEHE_TEST_ARTIFACTS");
             if(!string.IsNullOrEmpty(artifacts))
             {

@@ -39,7 +39,7 @@ public sealed class NativeDetectionBoxTests
         var p = WorkflowProfile.CurrentDetectionExport(StationId.A); p.BoxOutput!.Validate();
         var raw = new JsonDetectionBoxDecoder().Decode(Native(p, text), p.BoxOutput);
         var result = DetectionReviewer.Evaluate(raw.Boxes, raw.Coordinates, 599, 256, p.BoxOutput.Rules, p.BoxOutput.Geometry, p.BoxOutput.ClipToImage);
-        Assert.Equal(passed, result.Passed); Assert.False(result.SecondaryApplied); Assert.Null(result.EventCount);
+        Assert.Equal(passed, result.Passed); Assert.False(result.SecondaryApplied); Assert.Null(result.NgBoxCount);
         if (!passed)
         {
             Assert.Equal(-1, raw.Boxes[0].Y1); Assert.Equal(257, raw.Boxes[0].Y2);
@@ -52,7 +52,7 @@ public sealed class NativeDetectionBoxTests
         var p = WorkflowProfile.CurrentDetectionExport(StationId.A);
         var payload = new JsonDetectionBoxDecoder().Decode(Native(p, "[[[20,-1],[40,257],0],[[300,0],[320,256],0]]"), p.BoxOutput!);
         var result = DetectionReviewer.Evaluate(payload.Boxes, payload.Coordinates, 599, 256, DetectionReviewTests.Rules, new(), true);
-        Assert.False(result.Passed); Assert.True(result.SecondaryApplied); Assert.Equal(2, result.EventCount);
+        Assert.False(result.Passed); Assert.True(result.SecondaryApplied); Assert.Equal(2, result.NgBoxCount);
     }
     [Theory] [InlineData("null")] [InlineData("[[[1,2],[3],0]]")] [InlineData("[[[1,2],[3,4]]]")]
     public void MalformedTuplesAreNotEmptyDetections(string text)
@@ -80,6 +80,6 @@ public sealed class NativeDetectionBoxTests
         Assert.Equal(p.Channel, root.GetProperty("channel").GetString()); Assert.Equal(text, root.GetProperty("rawPayload").GetString());
         Assert.Equal(-1, root.GetProperty("rawBoxes")[0].GetProperty("y1").GetDouble());
         Assert.False(root.GetProperty("detection").GetProperty("secondaryApplied").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, root.GetProperty("detection").GetProperty("eventCount").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("detection").GetProperty("ngBoxCount").ValueKind);
     }
 }

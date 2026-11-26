@@ -104,7 +104,7 @@ public sealed class BenchClient : IBenchClient
             if(closing || captureTask is {IsCompleted:false}) throw new InvalidOperationException("采集中不能修改二次判定参数。");
             Volatile.Write(ref detectionRules, rules);
         }
-        Log(rules is null ? "本轮目标检测二次判定已关闭。" : $"本轮目标检测二次判定已启用：{rules.CalibrationId}；时间{rules.MinDurationSeconds}–{rules.MaxDurationSeconds}s，频带{rules.MinFrequencySpan:P0}–{rules.MaxFrequencySpan:P0}，面积{rules.MinArea:P0}–{rules.MaxArea:P0}，合并间隔{rules.EventGapSeconds}s。");
+        Log(rules is null ? "本轮目标检测二次判定已关闭。" : $"本轮目标检测二次判定已启用：原框宽>{rules.WidthPixels}像素或长>{rules.LengthPixels}像素或面积>{rules.AreaPixels}像素²保留；交集面积/较小框面积≥25%融合；融合后NG框≥{rules.NgBoxCount}个判NG。");
     }
     private void OnCaptureTriggering()
     {
@@ -125,7 +125,7 @@ public sealed class BenchClient : IBenchClient
             if (nativeArchiveRoot is not null) Directory.CreateDirectory(nativeArchiveRoot);
             if(startData)log??=new BenchDiagnosticLog(root,Profile,Diagnostics);
             Log(Profile.BoxOutput is null ? "目标检测：沿用工程passed；框列表接口尚未启用。"
-                : detectionRules is {} rules ? $"目标检测：上位机二次判定及重绘已启用，规则版本={rules.CalibrationId}；不订阅工程叠加图。"
+                : detectionRules is {} rules ? $"目标检测：像素二次判定及重绘已启用，NG框达到{rules.NgBoxCount}个判NG；不订阅工程叠加图。"
                 : "目标检测：原生框列表及上位机重绘已启用；二次判定未启用，沿用原模型有框NG、无框OK口径。");
             await (startData?session.StartAsync():session.ConnectIdleAsync()).WaitAsync(ct).ConfigureAwait(false);
             observation??=ObserveEndAsync();
@@ -229,7 +229,7 @@ public sealed class BenchClient : IBenchClient
                 : "本方向采集及分析完成，等待 Algocade 提交原生归档";
             Log($"{Profile.Station}{completion}：Scope={result.ScopeId}，点数={result.Samples}，采样率={result.SampleRate:0}Hz。");
             if (result.Detection is { } detection)
-                Log($"{Profile.Station} {direction} Run={result.RunId} Scope={result.ScopeId}：目标检测原始框={detection.NormalizedBoxes.Length}，卡顿候选={detection.Candidates.Count(x=>x.Accepted)}，独立事件={detection.EventCount?.ToString()??"未启用二次判定"}；{detection.Reason}；框记录={result.DetectionJson}");
+                Log($"{Profile.Station} {direction} Run={result.RunId} Scope={result.ScopeId}：目标检测原始框={detection.NormalizedBoxes.Length}，尺寸超限框={(detection.SecondaryApplied?detection.Candidates.Count(c=>c.Accepted).ToString():"未启用二次判定")}，融合后NG框={detection.NgBoxCount?.ToString()??"未启用二次判定"}；{detection.Reason}；框记录={result.DetectionJson}");
             try { await File.WriteAllTextAsync(Path.Combine(result.Directory, "timing.json"), System.Text.Json.JsonSerializer.Serialize(timing)).ConfigureAwait(false); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "原始数据已保存，但诊断时序文件写入失败：" + ex.Message; Diagnostics.RuntimeError(error); Log(error); }
             return result;

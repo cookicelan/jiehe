@@ -4,6 +4,8 @@ namespace Jiehe.Algocade.Core.Services;
 
 public static class DetectionReviewer
 {
+    private const double OverlapRatio = .25;
+
     public static DetectionReview Evaluate(IReadOnlyList<DetectionBox> raw, BoxCoordinateSpace space, int width, int height,
         DetectionRules? rules, DetectionGeometry geometry, bool clipToImage = false)
     {
@@ -16,29 +18,18 @@ public static class DetectionReviewer
             throw new ArgumentException("目标检测原图尺寸、坐标范围、时间轴或框数量无效。");
         var boxes = raw.Select(box => Normalize(box, space, width, height, clipToImage)).ToArray();
         if (rules is null)
-            return new(boxes, MergeOverlapping(boxes), [], [], boxes.Length == 0,
+        {
+            var allGroups = MergeGroups(boxes.Select((b, i) => new DetectionGroup(b, [i])));
+            return new(boxes, allGroups.Select(g => g.Bounds).ToArray(), [], allGroups, boxes.Length == 0,
                 "二次判定已关闭，沿用原模型口径：" + (boxes.Length == 0 ? "无框OK" : "有框NG"), null, geometry) { SecondaryApplied = false };
-        var candidates = boxes.Select((b, i) => Candidate(b, i, rules, geometry)).ToArray();
-        // Merge candidate time intervals only. Frequency bands from the same instant count once.
-        var events = new List<DetectionEvent>();
-        foreach (var c in candidates.Where(c => c.Accepted).OrderBy(c => c.StartSeconds).ThenBy(c => c.BoxIndex))
-        {
-            if (events.Count == 0 || c.StartSeconds - events[^1].EndSeconds > rules.EventGapSeconds + 1e-10)
-                events.Add(new(c.StartSeconds, c.EndSeconds, [c.BoxIndex]));
-            else
-            {
-                var previous = events[^1];
-                events[^1] = previous with { EndSeconds = Math.Max(previous.EndSeconds, c.EndSeconds), BoxIndices = [.. previous.BoxIndices, c.BoxIndex] };
-            }
         }
-        bool passed = events.Count < 2;
-        string reason = events.Count switch
-        {
-            0 => boxes.Length == 0 ? "未检出框，目标检测OK" : "无卡顿候选，仅尺寸不符合卡顿条件的框，目标检测OK",
-            1 => "仅1次独立卡顿，按验收口径判OK",
-            _ => $"{events.Count}次独立卡顿，按验收口径判NG"
-        };
-        return new(boxes, MergeOverlapping(boxes), candidates, events.ToArray(), passed, reason, rules, geometry);
+        // Filter ORIGINAL boxes first. Rejected boxes neither bridge groups nor appear in the overlay.
+        var candidates = boxes.Select((b, i) => Candidate(b, i, width, height, rules)).ToArray();
+        var groups = MergeGroups(candidates.Where(c => c.Accepted).Select(c => new DetectionGroup(boxes[c.BoxIndex], [c.BoxIndex])));
+        bool passed = groups.Length < rules.NgBoxCount;
+        string reason = $"原始框{boxes.Length}个，尺寸超限框{candidates.Count(c => c.Accepted)}个，融合后NG框{groups.Length}个" +
+            (passed ? $"，未达到{rules.NgBoxCount}个，目标检测OK" : $"，达到{rules.NgBoxCount}个，目标检测NG");
+        return new(boxes, groups.Select(g => g.Bounds).ToArray(), candidates, groups, passed, reason, rules, geometry);
     }
 
     private static DetectionBox Normalize(DetectionBox b, BoxCoordinateSpace space, int width, int height, bool clipToImage)
@@ -56,38 +47,51 @@ public static class DetectionReviewer
         return value;
     }
 
-    private static DetectionCandidate Candidate(DetectionBox b, int index, DetectionRules r, DetectionGeometry g)
+    private static DetectionCandidate Candidate(DetectionBox b, int index, int imageWidth, int imageHeight, DetectionRules rules)
     {
-        // Intersect with the configured plotting area; legends/margins cannot become events.
-        double x1 = Math.Max(b.X1, g.PlotLeft), x2 = Math.Min(b.X2, g.PlotLeft + g.PlotWidth);
-        double y1 = Math.Max(b.Y1, g.PlotTop), y2 = Math.Min(b.Y2, g.PlotTop + g.PlotHeight);
-        if (x2 <= x1 || y2 <= y1) return new(index, 0, 0, 0, 0, false, "框位于有效时频区域外");
-        double start = (x1 - g.PlotLeft) / g.PlotWidth * g.DurationSeconds;
-        double end = (x2 - g.PlotLeft) / g.PlotWidth * g.DurationSeconds;
-        double span = (y2 - y1) / g.PlotHeight, area = (x2 - x1) / g.PlotWidth * span;
-        const double epsilon = 1e-10;
-        string reason = end - start < r.MinDurationSeconds - epsilon || end - start > r.MaxDurationSeconds + epsilon ? "时间跨度不符合卡顿候选"
-            : span < r.MinFrequencySpan - epsilon || span > r.MaxFrequencySpan + epsilon ? "频带跨度不符合卡顿候选"
-            : area < r.MinArea - epsilon || area > r.MaxArea + epsilon ? "面积不符合卡顿候选" : "卡顿候选";
-        return new(index, start, end, span, area, reason == "卡顿候选", reason);
+        double width = (b.X2 - b.X1) * imageWidth, length = (b.Y2 - b.Y1) * imageHeight, area = width * length;
+        var exceeded = new List<string>();
+        // Normalization may add floating point rounding; equality must not become an exceedance.
+        static bool Exceeds(double actual, double limit) => actual - limit > 1e-10 * Math.Max(1, Math.Max(actual, limit));
+        if (Exceeds(width, rules.WidthPixels)) exceeded.Add("宽度超限");
+        if (Exceeds(length, rules.LengthPixels)) exceeded.Add("长度超限");
+        if (Exceeds(area, rules.AreaPixels)) exceeded.Add("面积超限");
+        return new(index, width, length, area, exceeded.Count != 0, exceeded.Count == 0 ? "未超限，不绘制" : string.Join("、", exceeded));
     }
 
     public static DetectionBox[] MergeOverlapping(IReadOnlyList<DetectionBox> boxes)
+        => MergeGroups(boxes.Select((b, i) => new DetectionGroup(b, [i]))).Select(g => g.Bounds).ToArray();
+
+    private static DetectionGroup[] MergeGroups(IEnumerable<DetectionGroup> source)
     {
-        // Connected components are computed on ORIGINAL rectangles, not expanding outer rectangles.
-        int[] parent = Enumerable.Range(0, boxes.Count).ToArray();
-        int Root(int i) { while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
-        for (int i = 0; i < boxes.Count; i++)
-            for (int j = i + 1; j < boxes.Count; j++)
-            {
-                var a = boxes[i]; var b = boxes[j];
-                if (Math.Max(a.X1, b.X1) < Math.Min(a.X2, b.X2) && Math.Max(a.Y1, b.Y1) < Math.Min(a.Y2, b.Y2))
-                    parent[Root(j)] = Root(i);
-            }
-        return Enumerable.Range(0, boxes.Count).GroupBy(Root).Select(indices =>
+        var groups = source.ToArray();
+        while (groups.Length > 1)
         {
-            var group = indices.Select(i => boxes[i]).ToArray();
-            return new DetectionBox(group.Min(b => b.X1), group.Min(b => b.Y1), group.Max(b => b.X2), group.Max(b => b.Y2));
-        }).ToArray();
+            int[] parent = Enumerable.Range(0, groups.Length).ToArray();
+            int Root(int i) { while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+            bool changed = false;
+            for (int i = 0; i < groups.Length; i++)
+                for (int j = i + 1; j < groups.Length; j++)
+                {
+                    var a = groups[i].Bounds; var b = groups[j].Bounds;
+                    double intersectionWidth = Math.Min(a.X2, b.X2) - Math.Max(a.X1, b.X1);
+                    double intersectionHeight = Math.Min(a.Y2, b.Y2) - Math.Max(a.Y1, b.Y1);
+                    if (intersectionWidth <= 0 || intersectionHeight <= 0) continue;
+                    double smallerArea = Math.Min((a.X2-a.X1)*(a.Y2-a.Y1), (b.X2-b.X1)*(b.Y2-b.Y1));
+                    if (intersectionWidth * intersectionHeight / smallerArea + 1e-12 < OverlapRatio) continue;
+                    int ri = Root(i), rj = Root(j);
+                    if (ri == rj) continue;
+                    parent[rj] = ri; changed = true;
+                }
+            if (!changed) break;
+            groups = Enumerable.Range(0, groups.Length).GroupBy(Root).Select(indices =>
+            {
+                var members = indices.Select(i => groups[i]).ToArray();
+                return new DetectionGroup(new(members.Min(g=>g.Bounds.X1),members.Min(g=>g.Bounds.Y1),
+                    members.Max(g=>g.Bounds.X2),members.Max(g=>g.Bounds.Y2)), members.SelectMany(g=>g.SourceBoxIndices).Order().ToArray());
+            }).ToArray();
+            // Recheck the enlarged outer rectangles until no more groups meet the fixed overlap ratio.
+        }
+        return groups.OrderBy(g=>g.Bounds.X1).ThenBy(g=>g.Bounds.Y1).ThenBy(g=>g.Bounds.X2).ThenBy(g=>g.Bounds.Y2).ToArray();
     }
 }

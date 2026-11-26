@@ -46,10 +46,11 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
         if(result.Detection is {} review)
         {
             DetectionSummary = review.SecondaryApplied
-                ? $"原始框 {review.NormalizedBoxes.Length} → 候选框 {review.Candidates.Count(c=>c.Accepted)} → 独立事件 {review.EventCount} → 二次判定 {(review.Passed?"OK":"NG")}"
+                ? $"原始框 {review.NormalizedBoxes.Length} → 超限框 {review.Candidates.Count(c=>c.Accepted)} → 融合后NG框 {review.NgBoxCount} → 二次判定 {(review.Passed?"OK":"NG")}"
                 : $"原始框 {review.NormalizedBoxes.Length} · 二次判定已关闭 · 原模型{(review.Passed?"OK":"NG")}";
-            DetectionDetails = review.Reason + Environment.NewLine + "参数版本：" + (review.Rules?.CalibrationId ?? "未启用") + Environment.NewLine +
-                string.Join(Environment.NewLine, review.Candidates.Select(c=>$"框{c.BoxIndex+1}：时间{c.EndSeconds-c.StartSeconds:0.000}s；频带{c.FrequencySpan:P1}；面积{c.Area:P2}；{c.Reason}"));
+            DetectionDetails = review.Reason + Environment.NewLine +
+                string.Join(Environment.NewLine, review.Candidates.Select(c=>$"原框{c.BoxIndex+1}：宽{c.WidthPixels:0.###}像素；长{c.LengthPixels:0.###}像素；面积{c.AreaPixels:0.###}像素²；{c.Reason}")) + Environment.NewLine +
+                string.Join(Environment.NewLine, review.MergedGroups.Select((g,i)=>$"融合框{i+1}：来自原框{string.Join(",",g.SourceBoxIndices.Select(index=>index+1))}"));
         }
         else { DetectionSummary="二次判定：未提供检测框"; DetectionDetails="当前结果仅含原模型判定"; }
         Detail = $"{DateTime.Now:HH:mm:ss} · {result.Samples}点 / {result.SampleRate:0}Hz" +

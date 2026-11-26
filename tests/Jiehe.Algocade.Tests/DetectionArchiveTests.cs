@@ -37,7 +37,7 @@ public sealed class DetectionArchiveTests
         archive.Accept(Original(profile, "capture-1")); Assert.False(archive.Completion.IsCompleted);
         archive.Accept(Frames.Frame(profile.Signal, "capture-1"));
         var result = await archive.Completion;
-        Assert.False(result.Passed); Assert.Equal(2, result.Detection!.EventCount);
+        Assert.False(result.Passed); Assert.Equal(2, result.Detection!.NgBoxCount);
         Assert.Equal(Path.ChangeExtension(result.DataFile, ".json"), result.DetectionJson);
         Assert.Equal(result.Directory, Path.GetDirectoryName(result.OverlayImage));
         using var audit = JsonDocument.Parse(File.ReadAllBytes(result.DetectionJson));
@@ -50,11 +50,32 @@ public sealed class DetectionArchiveTests
         using var bitmap = SKBitmap.Decode(result.OverlayImage); Assert.Equal(SKColors.Red, bitmap.GetPixel(10, 50));
         using var original = SKBitmap.Decode(result.OriginalImage); Assert.Equal(SKColors.White, original.GetPixel(10, 50));
     }
+    [Theory] [InlineData(StationId.A, MotorDirection.Forward)] [InlineData(StationId.A, MotorDirection.Reverse)]
+    [InlineData(StationId.B, MotorDirection.Forward)] [InlineData(StationId.B, MotorDirection.Reverse)]
+    public async Task RejectedBoxesStayInJsonButOnlyMergedNgBoxesAreDrawn(StationId station, MotorDirection direction)
+    {
+        using var temp = new Scratch(); var p = Profile(station);
+        using var archive = new CaptureArchive(temp.Path, "OK_型号_系列_产线_20261125_120000", direction, "run-1", p);
+        archive.Accept(Boxes(p,"scope-1",new(.1,.1,.15,.15),new(.4,.1,.5,.9),new(.45,.1,.55,.9)));
+        archive.Accept(Frames.Frame(p.Signal)); archive.Accept(Original(p,"scope-1"));
+        var result = await archive.Completion;
+        Assert.True(result.Passed); Assert.Equal(1,result.Detection!.NgBoxCount);
+        Assert.Equal(new[]{1,2},Assert.Single(result.Detection.MergedGroups).SourceBoxIndices);
+        using var bitmap=SKBitmap.Decode(result.OverlayImage);
+        Assert.Equal(SKColors.White,bitmap.GetPixel(10,12)); Assert.Equal(SKColors.Red,bitmap.GetPixel(40,50));
+        using var audit=JsonDocument.Parse(File.ReadAllBytes(result.DetectionJson)); var root=audit.RootElement;
+        Assert.Equal(3,root.GetProperty("rawBoxes").GetArrayLength());
+        var review=root.GetProperty("detection"); Assert.Equal(3,review.GetProperty("candidates").GetArrayLength());
+        Assert.False(review.GetProperty("candidates")[0].GetProperty("accepted").GetBoolean());
+        Assert.Equal(1,review.GetProperty("ngBoxCount").GetInt32());
+        Assert.Equal(.25,review.GetProperty("mergeOverlapRatio").GetDouble());
+        Assert.Equal(1,review.GetProperty("mergedGroups")[0].GetProperty("sourceBoxIndices")[0].GetInt32());
+    }
     [Fact] public async Task EmptyListEndsWithoutOverlayOrPassedAndKeepsImageUnchanged()
     {
         using var temp = new Scratch(); var p = Profile(); using var archive = new CaptureArchive(temp.Path, "SN", MotorDirection.Forward, "run-1", p);
         archive.Accept(Frames.Frame(p.Signal)); archive.Accept(Original(p, "scope-1")); archive.Accept(Boxes(p, "scope-1"));
-        var result = await archive.Completion; Assert.True(result.Passed); Assert.Empty(result.Detection!.Events);
+        var result = await archive.Completion; Assert.True(result.Passed); Assert.Empty(result.Detection!.DisplayBoxes);
         using var bitmap = SKBitmap.Decode(result.OverlayImage); Assert.Equal(SKColors.White, bitmap.GetPixel(10,50));
     }
     [Fact] public void MissingListCannotBeConfusedWithEmptyList()

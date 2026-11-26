@@ -7,35 +7,22 @@ namespace Jiehe.Algocade.Tests;
 
 public sealed class DetectionSettingsTests
 {
-    [Fact] public void ExistingSettingsEnableVisibleTrialRulesAndPersistChanges()
+    [Fact] public void OldSecondsAndPercentagesAreNotMisreadAsPixelThresholds()
     {
-        using var temp=new Scratch(); string path=Path.Combine(temp.Path,"settings.json"); File.WriteAllText(path,"{}");
-        var store=new BenchSettingsStore(path); var settings=store.Load();
-        Assert.True(settings.Detection.Enabled); var rules=settings.Detection.ToRules()!;
-        Assert.Contains("未标定",rules.CalibrationId); Assert.Equal(.3,rules.MaxDurationSeconds); Assert.Equal(.5,rules.MinFrequencySpan); Assert.Equal(.1,rules.MaxArea);
-        store.Save(settings with {StorageRoot=temp.Path,Detection=settings.Detection with{EventGapSeconds=.12,MaxAreaPercent=8}});
-        Assert.Equal(.12,store.Load().Detection.ToRules()!.EventGapSeconds); Assert.Equal(.08,store.Load().Detection.ToRules()!.MaxArea);
+        using var temp=new Scratch();string path=Path.Combine(temp.Path,"settings.json");
+        File.WriteAllText(path,"{\"Detection\":{\"Enabled\":true,\"ParameterVersion\":\"old\",\"MaxDurationSeconds\":0.3,\"MinFrequencyPercent\":50,\"MaxAreaPercent\":10,\"EventGapSeconds\":0.05}}");
+        var store=new BenchSettingsStore(path);var settings=store.Load();
+        Assert.True(settings.Detection.Enabled);Assert.Equal(60,settings.Detection.WidthPixels);Assert.Equal(128,settings.Detection.LengthPixels);
+        store.Save(settings with {StorageRoot=temp.Path,Detection=settings.Detection with{WidthPixels=25,LengthPixels=100,AreaPixels=1200,NgBoxCount=3}});
+        var saved=store.Load().Detection;Assert.Equal(new DetectionRules(25,100,1200,3),saved.ToRules());
+        string text=File.ReadAllText(path);Assert.DoesNotContain("EventGapSeconds",text);Assert.DoesNotContain("ParameterVersion",text);
     }
-    [Theory] [InlineData("single",true,1)] [InlineData("block",true,0)] [InlineData("multiple",false,2)] [InlineData("duplicates",true,1)]
-    public void DefaultUserRulesActuallyApplyAgreedEventPolicy(string sample,bool passed,int count)
-    {
-        DetectionBox[] boxes=sample switch {
-            "single"=>[new(.1,0,.12,1)], "block"=>[new(.1,0,.6,1)],
-            "multiple"=>[new(.1,0,.12,1),new(.6,0,.62,1)], _=>[new(.1,0,.12,.6),new(.1,.4,.12,1)]};
-        var result=DetectionReviewer.Evaluate(boxes,BoxCoordinateSpace.Normalized,599,256,new DetectionSettings().ToRules(),new());
-        Assert.True(result.SecondaryApplied); Assert.Equal(passed,result.Passed); Assert.Equal(count,result.EventCount);
-    }
-    [Theory] [InlineData("duration")] [InlineData("frequency")] [InlineData("area")] [InlineData("gap")] [InlineData("nan")]
-    public void InvalidUiParametersAreRejected(string kind)
-    {
-        var value=new DetectionSettings(); value=kind switch {
-            "duration"=>value with{MaxDurationSeconds=0}, "frequency"=>value with{MinFrequencyPercent=101},
-            "area"=>value with{MinAreaPercent=11}, "gap"=>value with{EventGapSeconds=4}, _=>value with{MaxAreaPercent=double.NaN}};
-        Assert.Throws<ArgumentException>(()=>value.Validate());
-    }
-    [Fact] public void ExplicitOffIsPreservedRatherThanSilentlyReenabled()
+    [Theory][InlineData(-1,10,100,2)][InlineData(10,-1,100,2)][InlineData(10,10,-1,2)][InlineData(10,10,100,0)][InlineData(double.NaN,10,100,2)]
+    public void InvalidPixelSettingsAreRejected(double width,double length,double area,int count)
+        => Assert.Throws<ArgumentException>(()=>new DetectionSettings{WidthPixels=width,LengthPixels=length,AreaPixels=area,NgBoxCount=count}.Validate());
+    [Fact] public void ExplicitOffIsPreserved()
     {
         using var temp=new Scratch();var store=new BenchSettingsStore(Path.Combine(temp.Path,"settings.json"));
-        store.Save(new(){StorageRoot=temp.Path,Detection=new(){Enabled=false}}); Assert.Null(store.Load().Detection.ToRules());
+        store.Save(new(){StorageRoot=temp.Path,Detection=new(){Enabled=false}});Assert.Null(store.Load().Detection.ToRules());
     }
 }

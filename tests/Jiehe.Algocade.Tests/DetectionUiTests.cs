@@ -27,7 +27,7 @@ public sealed class DetectionUiTests
             try
             {
                 Assert.Same(model.OverlayImage, panel.FindControl<Image>("Spectrogram")!.Source);
-                Assert.Contains("NG", model.ImageStatus); Assert.Contains("2次独立卡顿", model.DetailTooltip); Assert.Contains(result.ScopeId, model.DetailTooltip);
+                Assert.Contains("NG", model.ImageStatus); Assert.Contains("融合后NG框2个", model.DetailTooltip); Assert.Contains(result.ScopeId, model.DetailTooltip);
                 model.SelectedImage = 0; Assert.Same(model.OriginalImage, panel.FindControl<Image>("Spectrogram")!.Source);
             }
             finally { window.Close(); }

@@ -57,7 +57,7 @@ public sealed class DetectionSessionTests
     [Fact] public void InvalidThresholdsFailBeforeCapture()
     {
         using var temp = new Scratch(); var p = DetectionArchiveTests.Profile();
-        p = p with { BoxOutput = p.BoxOutput! with { Rules = DetectionReviewTests.Rules with { CalibrationId = "" } } };
+        p = p with { BoxOutput = p.BoxOutput! with { Rules = DetectionReviewTests.Rules with { NgBoxCount = 0 } } };
         Assert.Throws<ArgumentException>(() => new CaptureArchive(temp.Path, "SN", MotorDirection.Forward, "run-1", p));
         Assert.Empty(Directory.GetFileSystemEntries(temp.Path));
     }
