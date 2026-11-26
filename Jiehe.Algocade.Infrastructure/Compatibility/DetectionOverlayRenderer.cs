@@ -18,6 +18,18 @@ public static class DetectionOverlayRenderer
             float bottom = Math.Clamp((float)(box.Y2 * bitmap.Height), 1, Math.Max(1, bitmap.Height - 1));
             canvas.DrawRect(new SKRect(left, top, right, bottom), paint);
         }
+        // This direction's HOST verdict, including the count rule; independent of the motor's combined verdict.
+        string verdict=review.Passed?"OK":"NG";
+        float size=Math.Clamp(bitmap.Height*.10f,10,28),margin=Math.Min(6,bitmap.Width*.02f),padding=size*.3f;
+        using var face=SKTypeface.FromFamilyName("Arial",SKFontStyle.Bold);
+        using var font=new SKFont(face,size);
+        using var text=new SKPaint{Color=SKColors.White,IsAntialias=true};
+        using var background=new SKPaint{Color=review.Passed?SKColors.ForestGreen:SKColors.Red,IsAntialias=false};
+        float textWidth=font.MeasureText(verdict,out var bounds,text);
+        float badgeWidth=textWidth+padding*2,badgeHeight=size+padding*2;
+        float x=Math.Max(0,bitmap.Width-margin-badgeWidth),y=margin;
+        canvas.DrawRect(x,y,badgeWidth,badgeHeight,background);
+        canvas.DrawText(verdict,x+padding,y+(badgeHeight-bounds.Height)/2-bounds.Top,font,text);
         using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("目标检测重绘PNG编码失败。");
         using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         encoded.SaveTo(output); output.Flush(true);

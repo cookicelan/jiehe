@@ -162,3 +162,5 @@ dotnet run --project tools/RuntimeCheck -- --motion-sdk-check
 历史界面恢复记录见 `docs/20261022_双工位页面恢复.md`；此前 Runtime 实测和客户长时验证建议见 `docs/20261022_采集听音验证.md`，这些历史结果不冒充本次真机验证。
 
 模型文件名由Algocade工程配置决定，上位机启动前仅检查项目文件及所选workflow，模型加载和错误诊断交给Algocade，不要求存在旧的model.raw-rgb.onnx。
+
+目标检测新增原始NG框的宽度、长度、面积上限（可留空关闭），任一原框超上限直接判NG，否则仍按融合后数量判定。参数页同时提供下限及上限；保存的推理图右上角显示该方向OK/NG。详见框列表接入文档。

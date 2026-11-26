@@ -46,7 +46,7 @@ public sealed class DirectionViewModel(string title) : ObservableObject, IDispos
         if(result.Detection is {} review)
         {
             DetectionSummary = review.SecondaryApplied
-                ? $"原始框 {review.NormalizedBoxes.Length} → 超限框 {review.Candidates.Count(c=>c.Accepted)} → 融合后NG框 {review.NgBoxCount} → 二次判定 {(review.Passed?"OK":"NG")}"
+                ? $"原始框 {review.NormalizedBoxes.Length} → 超限框 {review.Candidates.Count(c=>c.Accepted)} → 融合后NG框 {review.NgBoxCount} · 原框超上限 {review.UpperLimitNgCount} → 二次判定 {(review.Passed?"OK":"NG")}"
                 : $"原始框 {review.NormalizedBoxes.Length} · 二次判定已关闭 · 原模型{(review.Passed?"OK":"NG")}";
             DetectionDetails = review.Reason + Environment.NewLine +
                 string.Join(Environment.NewLine, review.Candidates.Select(c=>$"原框{c.BoxIndex+1}：宽{c.WidthPixels:0.###}像素；长{c.LengthPixels:0.###}像素；面积{c.AreaPixels:0.###}像素²；{c.Reason}")) + Environment.NewLine +

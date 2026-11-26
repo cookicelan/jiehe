@@ -71,7 +71,21 @@ public sealed class DetectionArchiveTests
         Assert.Equal(.25,review.GetProperty("mergeOverlapRatio").GetDouble());
         Assert.Equal(1,review.GetProperty("mergedGroups")[0].GetProperty("sourceBoxIndices")[0].GetInt32());
     }
-    [Fact] public async Task EmptyListEndsWithoutOverlayOrPassedAndKeepsImageUnchanged()
+    [Theory] [InlineData(StationId.A,MotorDirection.Forward)] [InlineData(StationId.A,MotorDirection.Reverse)]
+    [InlineData(StationId.B,MotorDirection.Forward)] [InlineData(StationId.B,MotorDirection.Reverse)]
+    public async Task SingleOriginalAboveUpperSavesNgBadgeAndAuditableDecision(StationId station,MotorDirection direction)
+    {
+        using var temp=new Scratch();var p=Profile(station);p=p with{BoxOutput=p.BoxOutput! with{Rules=DetectionReviewTests.Rules with{MaxLengthPixels=60}}};
+        using var archive=new CaptureArchive(temp.Path,"SN",direction,"run-1",p);
+        archive.Accept(Boxes(p,"scope-1",DetectionReviewTests.Stutter(.1)));archive.Accept(Original(p,"scope-1"));archive.Accept(Frames.Frame(p.Signal));
+        var result=await archive.Completion;Assert.False(result.Passed);Assert.Equal(1,result.Detection!.NgBoxCount);Assert.Equal(1,result.Detection.UpperLimitNgCount);
+        using var audit=JsonDocument.Parse(File.ReadAllBytes(result.DetectionJson));
+        Assert.Equal(60,audit.RootElement.GetProperty("rules").GetProperty("maxLengthPixels").GetDouble());
+        Assert.Equal(1,audit.RootElement.GetProperty("detection").GetProperty("upperLimitNgCount").GetInt32());
+        Assert.Contains("长度",audit.RootElement.GetProperty("detection").GetProperty("candidates")[0].GetProperty("upperExceeded")[0].GetString());
+        using var bitmap=SKBitmap.Decode(result.OverlayImage);Assert.Equal(SKColors.Red,bitmap.GetPixel(96,3));
+    }
+    [Fact] public async Task EmptyListEndsWithoutOverlayOrPassedAndKeepsPixelsOutsideVerdictBadge()
     {
         using var temp = new Scratch(); var p = Profile(); using var archive = new CaptureArchive(temp.Path, "SN", MotorDirection.Forward, "run-1", p);
         archive.Accept(Frames.Frame(p.Signal)); archive.Accept(Original(p, "scope-1")); archive.Accept(Boxes(p, "scope-1"));

@@ -26,9 +26,11 @@ public static class DetectionReviewer
         // Filter ORIGINAL boxes first. Rejected boxes neither bridge groups nor appear in the overlay.
         var candidates = boxes.Select((b, i) => Candidate(b, i, width, height, rules)).ToArray();
         var groups = MergeGroups(candidates.Where(c => c.Accepted).Select(c => new DetectionGroup(boxes[c.BoxIndex], [c.BoxIndex])));
-        bool passed = groups.Length < rules.NgBoxCount;
+        int upperCount=candidates.Count(c=>c.Accepted&&c.UpperExceeded.Length>0);
+        bool passed = upperCount==0 && groups.Length < rules.NgBoxCount;
         string reason = $"原始框{boxes.Length}个，尺寸超限框{candidates.Count(c => c.Accepted)}个，融合后NG框{groups.Length}个" +
-            (passed ? $"，未达到{rules.NgBoxCount}个，目标检测OK" : $"，达到{rules.NgBoxCount}个，目标检测NG");
+            (upperCount>0 ? $"，{upperCount}个原始NG框尺寸超过上限，直接判目标检测NG，不受数量门限限制"
+             : passed ? $"，未达到{rules.NgBoxCount}个，目标检测OK" : $"，达到{rules.NgBoxCount}个，目标检测NG");
         return new(boxes, groups.Select(g => g.Bounds).ToArray(), candidates, groups, passed, reason, rules, geometry);
     }
 
@@ -56,7 +58,15 @@ public static class DetectionReviewer
         if (Exceeds(width, rules.WidthPixels)) exceeded.Add("宽度超限");
         if (Exceeds(length, rules.LengthPixels)) exceeded.Add("长度超限");
         if (Exceeds(area, rules.AreaPixels)) exceeded.Add("面积超限");
-        return new(index, width, length, area, exceeded.Count != 0, exceeded.Count == 0 ? "未超限，不绘制" : string.Join("、", exceeded));
+        var upper=new List<string>();
+        if(exceeded.Count>0)
+        {
+            if(rules.MaxWidthPixels is {} maxWidth && Exceeds(width,maxWidth))upper.Add("宽度超过上限");
+            if(rules.MaxLengthPixels is {} maxLength && Exceeds(length,maxLength))upper.Add("长度超过上限");
+            if(rules.MaxAreaPixels is {} maxArea && Exceeds(area,maxArea))upper.Add("面积超过上限");
+        }
+        return new(index, width, length, area, exceeded.Count != 0, exceeded.Count == 0 ? "未超过下限，不绘制" :
+            string.Join("、", exceeded)+(upper.Count>0?"；"+string.Join("、",upper)+"，直接NG":"")) {UpperExceeded=upper.ToArray()};
     }
 
     public static DetectionBox[] MergeOverlapping(IReadOnlyList<DetectionBox> boxes)

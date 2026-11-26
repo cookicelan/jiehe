@@ -23,15 +23,22 @@ public sealed class DetectionSettingsUiTests
                 vm.SettingsCommand.Execute(null);
                 Assert.True(window.FindControl<StackPanel>("DetectionSettingsPanel")!.IsEffectivelyVisible);
                 Assert.True(window.FindControl<CheckBox>("DetectionEnabledInput")!.IsChecked);
+                Assert.Null(window.FindControl<NumericUpDown>("DetectionMaxWidthInput")!.Value);
                 window.FindControl<NumericUpDown>("DetectionWidthInput")!.Value=25m;
                 window.FindControl<NumericUpDown>("DetectionLengthInput")!.Value=100m;
                 window.FindControl<NumericUpDown>("DetectionAreaInput")!.Value=1200m;
                 window.FindControl<NumericUpDown>("DetectionNgCountInput")!.Value=3m;
+                window.FindControl<NumericUpDown>("DetectionMaxWidthInput")!.Value=80m;
+                window.FindControl<NumericUpDown>("DetectionMaxLengthInput")!.Value=200m;
+                window.FindControl<NumericUpDown>("DetectionMaxAreaInput")!.Value=10000m;
                 vm.SaveSettingsCommand.Execute(null); var saved=new BenchSettingsStore(path).Load().Detection;
                 Assert.Equal(25,saved.WidthPixels);Assert.Equal(100,saved.LengthPixels);Assert.Equal(1200,saved.AreaPixels);Assert.Equal(3,saved.NgBoxCount);
+                Assert.Equal(80,saved.MaxWidthPixels);Assert.Equal(200,saved.MaxLengthPixels);Assert.Equal(10000,saved.MaxAreaPixels);
                 Assert.Null(window.FindControl<Control>("DetectionVersionInput"));Assert.Null(window.FindControl<Control>("DetectionEventGapInput"));
                 string? output=Environment.GetEnvironmentVariable("JIEHE_TEST_ARTIFACTS");
                 if(!string.IsNullOrEmpty(output)){using var screenshot=window.CaptureRenderedFrame();screenshot!.Save(Path.Combine(output,"detection-parameters.png"));}
+                window.FindControl<NumericUpDown>("DetectionMaxWidthInput")!.Value=null;
+                vm.SaveSettingsCommand.Execute(null);Assert.Null(new BenchSettingsStore(path).Load().Detection.MaxWidthPixels);
             }
             finally {window.Close();}return true;
         },CancellationToken.None);

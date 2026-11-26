@@ -104,7 +104,7 @@ public sealed class BenchClient : IBenchClient
             if(closing || captureTask is {IsCompleted:false}) throw new InvalidOperationException("采集中不能修改二次判定参数。");
             Volatile.Write(ref detectionRules, rules);
         }
-        Log(rules is null ? "本轮目标检测二次判定已关闭。" : $"本轮目标检测二次判定已启用：原框宽>{rules.WidthPixels}像素或长>{rules.LengthPixels}像素或面积>{rules.AreaPixels}像素²保留；交集面积/较小框面积≥25%融合；融合后NG框≥{rules.NgBoxCount}个判NG。");
+        Log(rules is null ? "本轮目标检测二次判定已关闭。" : $"本轮目标检测二次判定已启用：原框宽>{rules.WidthPixels}像素或长>{rules.LengthPixels}像素或面积>{rules.AreaPixels}像素²保留；原框宽上限={rules.MaxWidthPixels?.ToString()??"关闭"}、长上限={rules.MaxLengthPixels?.ToString()??"关闭"}、面积上限={rules.MaxAreaPixels?.ToString()??"关闭"}，任一严格超上限直接NG；交集面积/较小框面积≥25%融合；融合后NG框≥{rules.NgBoxCount}个判NG。");
     }
     private void OnCaptureTriggering()
     {

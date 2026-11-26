@@ -17,6 +17,14 @@ public sealed class DetectionSettingsTests
         var saved=store.Load().Detection;Assert.Equal(new DetectionRules(25,100,1200,3),saved.ToRules());
         string text=File.ReadAllText(path);Assert.DoesNotContain("EventGapSeconds",text);Assert.DoesNotContain("ParameterVersion",text);
     }
+    [Fact] public void UpperLimitsRoundTripAndOldConfigurationKeepsThemDisabled()
+    {
+        using var temp=new Scratch();var store=new BenchSettingsStore(Path.Combine(temp.Path,"settings.json"));
+        Assert.Null(store.Load().Detection.MaxWidthPixels);
+        var settings=new BenchSettings{StorageRoot=temp.Path,Detection=new(){MaxWidthPixels=100,MaxLengthPixels=200,MaxAreaPixels=20000}};
+        store.Save(settings);Assert.Equal(settings.Detection,store.Load().Detection);
+        Assert.Equal(100,store.Load().Detection.ToRules()!.MaxWidthPixels);
+    }
     [Theory][InlineData(-1,10,100,2)][InlineData(10,-1,100,2)][InlineData(10,10,-1,2)][InlineData(10,10,100,0)][InlineData(double.NaN,10,100,2)]
     public void InvalidPixelSettingsAreRejected(double width,double length,double area,int count)
         => Assert.Throws<ArgumentException>(()=>new DetectionSettings{WidthPixels=width,LengthPixels=length,AreaPixels=area,NgBoxCount=count}.Validate());
