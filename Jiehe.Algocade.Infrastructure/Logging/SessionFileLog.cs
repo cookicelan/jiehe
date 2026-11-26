@@ -25,7 +25,7 @@ public sealed class SessionFileLog : IAsyncDisposable
         Append(FilePath, []); Append(ErrorFilePath, []);
         writer = Task.Run(WriteAsync);
     }
-    private string PathFor(DateTimeOffset date, bool isError) => Path.Combine(root, date.ToString("yyyyMMdd") + (isError ? "_error.log" : ".log"));
+    private string PathFor(DateTimeOffset date, bool isError) => Path.Combine(root, date.ToString("yyyyMMdd"), date.ToString("yyyyMMdd") + (isError ? "_error.log" : ".log"));
     public void Write(string line) => Enqueue(line, false);
     public void WriteError(string line) => Enqueue(line, true);
     private void Enqueue(string line, bool isError)
@@ -43,6 +43,7 @@ public sealed class SessionFileLog : IAsyncDisposable
         if (!acquired) throw new IOException("等待当日日志写入锁超时。");
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
             file.Write(bytes); file.Flush(true);
         }

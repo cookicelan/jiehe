@@ -80,7 +80,9 @@ public sealed class RuntimeProcess : IAsyncDisposable
     public async Task StartAsync(string projectDirectory, CancellationToken ct, string? executable = null, string? archiveRoot = null, WorkflowProfile? profile = null)
     {
         if (process is not null) throw new InvalidOperationException("运行进程只能启动一次。");
-        foreach (var asset in new[] { profile?.Workflow ?? WorkflowContract.Workflow, "捷和电机.bnproj", "model.raw-rgb.onnx" })
+        // Model paths belong to the authored workflow. Algocade resolves and validates them;
+        // requiring a historical filename here prevents a valid renamed model from ever loading.
+        foreach (var asset in new[] { profile?.Workflow ?? WorkflowContract.Workflow, "捷和电机.bnproj" })
             if (!File.Exists(Path.Combine(projectDirectory, asset))) throw new FileNotFoundException("AlgocadeProject 缺少必要资源。", asset);
         var info = CreateStartInfo(ResolveExecutable(executable));
         foreach (var arg in new[] { "--workflow-runtime", "--project", Path.GetFullPath(projectDirectory), "--workflow", profile?.Workflow ?? WorkflowContract.Workflow })

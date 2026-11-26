@@ -68,7 +68,7 @@ public sealed class MotionShutdownTests
             else if(scenario=="clamp-fault")
             {
                 Assert.DoesNotContain((3,false),writes);Assert.DoesNotContain((6,false),writes);
-                Assert.Contains("独立顺序回原失败",string.Join("\n",Directory.GetFiles(Path.Combine(temp.Path,"logs"),"*_error.log").Select(File.ReadAllText)));
+                Assert.Contains("独立顺序回原失败",string.Join("\n",Directory.GetFiles(Path.Combine(temp.Path,"logs"),"*_error.log",SearchOption.AllDirectories).Select(File.ReadAllText)));
             }
             else
             {
@@ -100,7 +100,7 @@ public sealed class MotionShutdownTests
         using var input=new StringReader(JsonSerializer.Serialize(configuration)+"\n"+JsonSerializer.Serialize(new MotionGuardRequest(1,"write",3,true))+"\ninvalid-json\n");
         using var output=new StringWriter();int code=await MotionGuardHost.RunAsync(input,output,_=>card);
         Assert.Equal(1,code);Assert.Equal(new[]{(3,true),(3,false)},card.Writes.ToArray());
-        Assert.Contains("运动守护异常",string.Join("\n",Directory.GetFiles(Path.Combine(temp.Path,"logs"),"*_error.log").Select(File.ReadAllText)));
+        Assert.Contains("运动守护异常",string.Join("\n",Directory.GetFiles(Path.Combine(temp.Path,"logs"),"*_error.log",SearchOption.AllDirectories).Select(File.ReadAllText)));
     }
     private static async Task WaitFile(string path)
     {
