@@ -1,0 +1,4 @@
+-r requirements-training.txt
+onnx>=1.18,<2
+onnxscript>=0.4,<1
+onnxruntime>=1.22,<2

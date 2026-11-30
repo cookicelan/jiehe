@@ -1,0 +1,224 @@
+[
+  {
+    "source": "train\\detr训练源码\\detr.py",
+    "destination": "src\\detr.py",
+    "sha256": "107bf464e8de013e669b3d2b215c533bba0e8aaf659d602e13e649a810c5e5fc",
+    "delivery_sha256": "107bf464e8de013e669b3d2b215c533bba0e8aaf659d602e13e649a810c5e5fc"
+  },
+  {
+    "source": "train\\detr训练源码\\detr_resnet101.py",
+    "destination": "src\\detr_resnet101.py",
+    "sha256": "6bb23667ecdf9b531e5cac5e759aed9c49784c017ed8d38060b2f1a972772d75",
+    "delivery_sha256": "6bb23667ecdf9b531e5cac5e759aed9c49784c017ed8d38060b2f1a972772d75"
+  },
+  {
+    "source": "train\\detr训练源码\\evaluate_v3.py",
+    "destination": "src\\evaluate_v3.py",
+    "sha256": "652ac6d5b9aab0cab6dfa559b1fdf17643473915f7a4730fa05f3badff47a9ea",
+    "delivery_sha256": "652ac6d5b9aab0cab6dfa559b1fdf17643473915f7a4730fa05f3badff47a9ea"
+  },
+  {
+    "source": "train\\detr训练源码\\infer_data_ng_review.py",
+    "destination": "src\\infer_data_ng_review.py",
+    "sha256": "4d4602a96c6b7b5e38171b5004920eecc2e4caa05dcf62c44bb52e4bf7f17eaa",
+    "delivery_sha256": "4d4602a96c6b7b5e38171b5004920eecc2e4caa05dcf62c44bb52e4bf7f17eaa"
+  },
+  {
+    "source": "train\\detr训练源码\\monitor_v3_focus.py",
+    "destination": "src\\monitor_v3_focus.py",
+    "sha256": "75ca99b34416ab1edb6fa83348dd827f2e7839280c9a79d3abca53287fa0c458",
+    "delivery_sha256": "75ca99b34416ab1edb6fa83348dd827f2e7839280c9a79d3abca53287fa0c458"
+  },
+  {
+    "source": "train\\detr训练源码\\monitor_v3_threshold.py",
+    "destination": "src\\monitor_v3_threshold.py",
+    "sha256": "63bb59803beb31d1a2669ef7cf4ff64333c29b73e4e2b28c4310313c7e3be870",
+    "delivery_sha256": "63bb59803beb31d1a2669ef7cf4ff64333c29b73e4e2b28c4310313c7e3be870"
+  },
+  {
+    "source": "train\\detr训练源码\\predict_one-channel.py",
+    "destination": "src\\predict_one-channel.py",
+    "sha256": "f88773d3886d70c353cea55bc2c860ab0efbaa4175f688744fabd2aac82da781",
+    "delivery_sha256": "f88773d3886d70c353cea55bc2c860ab0efbaa4175f688744fabd2aac82da781"
+  },
+  {
+    "source": "train\\detr训练源码\\prepare_v3_benchmark.py",
+    "destination": "src\\prepare_v3_benchmark.py",
+    "sha256": "40aa22767b1292b9eb282ed82776da8fd2784e3046d74c0881685030138ec140",
+    "delivery_sha256": "40aa22767b1292b9eb282ed82776da8fd2784e3046d74c0881685030138ec140"
+  },
+  {
+    "source": "train\\detr训练源码\\report_v3_evaluation.py",
+    "destination": "src\\report_v3_evaluation.py",
+    "sha256": "2b118338c346e544d7dcd8a4b7c1518b2a15f95a164d1edd1437abaae5dc94b1",
+    "delivery_sha256": "2b118338c346e544d7dcd8a4b7c1518b2a15f95a164d1edd1437abaae5dc94b1"
+  },
+  {
+    "source": "train\\detr训练源码\\review_training_predictions.py",
+    "destination": "src\\review_training_predictions.py",
+    "sha256": "0b09e5a4d0d036f47c219a1eb61b8cbf20c6326fd3533b9b5281461d67f8cb62",
+    "delivery_sha256": "0b09e5a4d0d036f47c219a1eb61b8cbf20c6326fd3533b9b5281461d67f8cb62"
+  },
+  {
+    "source": "train\\detr训练源码\\run_speed_comparison.py",
+    "destination": "src\\run_speed_comparison.py",
+    "sha256": "076baab77a0be255a432ec6dcd1c7a5fdee04bcb35c99d781268f4261812ceca",
+    "delivery_sha256": "076baab77a0be255a432ec6dcd1c7a5fdee04bcb35c99d781268f4261812ceca"
+  },
+  {
+    "source": "train\\detr训练源码\\run_v3_continuation.py",
+    "destination": "src\\run_v3_continuation.py",
+    "sha256": "0bcab1d79dc67535c337fb74620b84214e09ca0bacf4dc8a9020773483ac6408",
+    "delivery_sha256": "0bcab1d79dc67535c337fb74620b84214e09ca0bacf4dc8a9020773483ac6408"
+  },
+  {
+    "source": "train\\detr训练源码\\scoped_v3_followthrough.py",
+    "destination": "src\\scoped_v3_followthrough.py",
+    "sha256": "12060ffa36eae822feb5a1ffa304cc569555167c6dec3c0365daa0d9301a1c9c",
+    "delivery_sha256": "12060ffa36eae822feb5a1ffa304cc569555167c6dec3c0365daa0d9301a1c9c"
+  },
+  {
+    "source": "train\\detr训练源码\\train_resnet101.py",
+    "destination": "src\\train_resnet101.py",
+    "sha256": "83e8ca724f7a6fbe0ebe0cdd8070dd224eb2edbdf7e3e7ae7f6aa3583f61f774",
+    "delivery_sha256": "7967c95a76d7a53a969dca86680a2996a550225e0e5cbd9fd40b7a3dffc7e7ae"
+  },
+  {
+    "source": "train\\detr训练源码\\train_resnet50.py",
+    "destination": "src\\train_resnet50.py",
+    "sha256": "2371180819fa016bcb3cc1940f431df72ca84e4d70606426d12d6f8d473726fd",
+    "delivery_sha256": "2371180819fa016bcb3cc1940f431df72ca84e4d70606426d12d6f8d473726fd"
+  },
+  {
+    "source": "train\\detr训练源码\\voc_annotation.py",
+    "destination": "src\\voc_annotation.py",
+    "sha256": "d21861a93956473b14e730f6b14ffe1fb6f252f375a99871f6f55beda193018e",
+    "delivery_sha256": "d21861a93956473b14e730f6b14ffe1fb6f252f375a99871f6f55beda193018e"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\backbone.py",
+    "destination": "src\\nets\\backbone.py",
+    "sha256": "4b91eee9aaafc52aa46a6db988e7073280ed5deb516ab6809afbf28314e83055",
+    "delivery_sha256": "4b91eee9aaafc52aa46a6db988e7073280ed5deb516ab6809afbf28314e83055"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\detr.py",
+    "destination": "src\\nets\\detr.py",
+    "sha256": "1495a4dc8ae5d3f6b5e7ec63bb944375830551a8703ac15c2963c46a5c07cd89",
+    "delivery_sha256": "d1b44a26966cc1c55592cc7b13b3e3b0eda07e06d225b06058aa8b81b7fdb18c"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\detr_training.py",
+    "destination": "src\\nets\\detr_training.py",
+    "sha256": "df6956f535ddf2a16c65605cee38f220eef68568df7557a9c052f16b792caa89",
+    "delivery_sha256": "df6956f535ddf2a16c65605cee38f220eef68568df7557a9c052f16b792caa89"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\ops.py",
+    "destination": "src\\nets\\ops.py",
+    "sha256": "ac85cf5197cc9fad87a3ee06f8781d23dbe1523eddb5ff646144412f3fee6ce3",
+    "delivery_sha256": "ac85cf5197cc9fad87a3ee06f8781d23dbe1523eddb5ff646144412f3fee6ce3"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\transformer.py",
+    "destination": "src\\nets\\transformer.py",
+    "sha256": "3388576a7b2d226a323a3167b50b4284f30e3453c5c7f0b1f8c77b97e3373eda",
+    "delivery_sha256": "3388576a7b2d226a323a3167b50b4284f30e3453c5c7f0b1f8c77b97e3373eda"
+  },
+  {
+    "source": "train\\detr训练源码\\nets\\__init__.py",
+    "destination": "src\\nets\\__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "delivery_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\callbacks.py",
+    "destination": "src\\utils\\callbacks.py",
+    "sha256": "0e1788a681747b45ec5147f6f7b819997574deda188b6fffde209bcbe6046b29",
+    "delivery_sha256": "0e1788a681747b45ec5147f6f7b819997574deda188b6fffde209bcbe6046b29"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\dataloader.py",
+    "destination": "src\\utils\\dataloader.py",
+    "sha256": "03bd81ce3ab81b9a0d96710f0091830723803759a583b0a16d5d9f8ef524042c",
+    "delivery_sha256": "129b51fdde84002a508e4a3a84746d95ac99a1de192cfcaa0341478a341cf66a"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\training_benchmark.py",
+    "destination": "src\\utils\\training_benchmark.py",
+    "sha256": "c91c5f619fa839b185ac81285c5757daf517a667c527c7ee613581ee3e426e1b",
+    "delivery_sha256": "c91c5f619fa839b185ac81285c5757daf517a667c527c7ee613581ee3e426e1b"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\utils.py",
+    "destination": "src\\utils\\utils.py",
+    "sha256": "3a22b12c7edf34e4fdb811ddf67371a43cbe01982cc186d975df6514e1044330",
+    "delivery_sha256": "3a22b12c7edf34e4fdb811ddf67371a43cbe01982cc186d975df6514e1044330"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\utils_bbox.py",
+    "destination": "src\\utils\\utils_bbox.py",
+    "sha256": "0f41399723f84257d3ba8d859d9332c2afb90f6f069039f0c33e571489de9d41",
+    "delivery_sha256": "ef01e722c8c19a65ccfbd7cd39f1b857194b61ef68f68452692b32ca366ad4b3"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\utils_fit.py",
+    "destination": "src\\utils\\utils_fit.py",
+    "sha256": "f3b03019bb9e85d8f0b0f4f4871389c87cd0e1f7efcd0e1839cfc9063d5753b4",
+    "delivery_sha256": "9d0f5cd1807238ed32918ffc603d7969978a962f5da301b6d98bc4c43935eb60"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\utils_map.py",
+    "destination": "src\\utils\\utils_map.py",
+    "sha256": "e1a3bf0fd061a2ca2607d6d809ca6bd9b5ba5c0a64233c94d5f398e53e54612a",
+    "delivery_sha256": "e1a3bf0fd061a2ca2607d6d809ca6bd9b5ba5c0a64233c94d5f398e53e54612a"
+  },
+  {
+    "source": "train\\detr训练源码\\utils\\__init__.py",
+    "destination": "src\\utils\\__init__.py",
+    "sha256": "9e535c45af09ac24ef8d5631a151f77febafe72a92ad6bfeb2d941f0c4a54e35",
+    "delivery_sha256": "9e535c45af09ac24ef8d5631a151f77febafe72a92ad6bfeb2d941f0c4a54e35"
+  },
+  {
+    "source": "train\\detr训练源码\\model_data\\classes.txt",
+    "destination": "src\\model_data\\classes.txt",
+    "sha256": "63798deccdae900899eaa38813037422347b9b63997e4001af3bf4a081b26289",
+    "delivery_sha256": "63798deccdae900899eaa38813037422347b9b63997e4001af3bf4a081b26289"
+  },
+  {
+    "source": "train\\detr训练源码\\model_data\\classes_binary.txt",
+    "destination": "src\\model_data\\classes_binary.txt",
+    "sha256": "d8d91b2e06df73d70eb998e274b63b433db68b4fa1cfd0904f21f139b14c5567",
+    "delivery_sha256": "d8d91b2e06df73d70eb998e274b63b433db68b4fa1cfd0904f21f139b14c5567"
+  },
+  {
+    "source": "train\\detr训练源码\\model_data\\simhei.ttf",
+    "destination": "src\\model_data\\simhei.ttf",
+    "sha256": "aa4560dd8fe5645745fed3ffa301c3ca4d6c03cbd738145b613303961ba733b8",
+    "delivery_sha256": "aa4560dd8fe5645745fed3ffa301c3ca4d6c03cbd738145b613303961ba733b8"
+  },
+  {
+    "source": "train\\detr训练源码\\requirements-training.txt",
+    "destination": "requirements-training.txt",
+    "sha256": "0e62c5134b5a168eaceeea10442bf6d2031e5cc8405183cc664bb8e9c664565b",
+    "delivery_sha256": "0e62c5134b5a168eaceeea10442bf6d2031e5cc8405183cc664bb8e9c664565b"
+  },
+  {
+    "source": "train\\detr训练源码\\tests\\test_training_support.py",
+    "destination": "src\\tests\\test_training_support.py",
+    "sha256": "bc7c7fe37cb238fab8e1cd658bb405cbc9b3182ff7d5ca36f0c3c2bdf87a7995",
+    "delivery_sha256": "bc7c7fe37cb238fab8e1cd658bb405cbc9b3182ff7d5ca36f0c3c2bdf87a7995"
+  },
+  {
+    "source": "outputs\\20261125_DETR_V5_R101_随机平移早停\\train_translate.py",
+    "destination": "reference_v5\\train_translate.py",
+    "sha256": "93857e260b3f9d92e933b1853ecd849e324a1d8b9d5276a53b3d7b7db43f2a9c",
+    "delivery_sha256": "2f7342369df9d5225f01a22e1e7d69bc20c1870b9463574daf71e1030adcbdd1"
+  },
+  {
+    "source": "outputs\\20261125_DETR_V5_R101_随机平移早停\\evaluate_export.py",
+    "destination": "reference_v5\\evaluate_export.py",
+    "sha256": "c2231c95e2afa7b2b5e766bd9ab64dd6d812d5ce74c4db54749a3e3e7582d231",
+    "delivery_sha256": "30322f923a6a6db60122ff1d24cc4d5ca173fbef8e01d57282988080aab97831"
+  }
+]

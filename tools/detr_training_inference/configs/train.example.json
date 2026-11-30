@@ -1,0 +1,29 @@
+{
+  "classes_path": "model_data/classes_binary.txt",
+  "model_path": "../weights/start.pth",
+  "input_shape": [
+    256,
+    599
+  ],
+  "backbone": "resnet101",
+  "pretrained": false,
+  "Init_Epoch": 0,
+  "Freeze_Epoch": 0,
+  "UnFreeze_Epoch": 100,
+  "Freeze_Train": false,
+  "Freeze_batch_size": 8,
+  "Unfreeze_batch_size": 8,
+  "Init_lr": 1e-05,
+  "Min_lr": 1e-06,
+  "save_period": 5,
+  "save_dir": "../runs/example",
+  "eval_flag": true,
+  "eval_period": 5,
+  "num_workers": 2,
+  "persistent_workers": true,
+  "prefetch_factor": 2,
+  "train_annotation_path": "../dataset/train.txt",
+  "val_annotation_path": "../dataset/val.txt",
+  "fp16": false,
+  "seed": 20261130
+}
