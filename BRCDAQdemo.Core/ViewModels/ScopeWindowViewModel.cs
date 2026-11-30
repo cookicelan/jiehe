@@ -199,7 +199,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
         public string Title => (Device == null ? "电机采集程序" : "电机采集程序 - " + Device.ModuleInfo.ProductName)
             + " [V70 Debug · A/B双工位20IO·实时听音]"
-            + (!ImpactDetectionPolicy.Enabled ? " [突变异音已停用·对照版]" : "")
+            + (!ImpactDetectionPolicy.Enabled ? " [目标检测已停用·对照版]" : "")
             + (AcquisitionDiagnostics.Enabled ? " [采集诊断已启用]" : "");
         public bool IsConnected => Device != null;
         public string ConnectionText => Device == null ? "采集卡已断联" : "已连接：" + Device.ModuleInfo.ProductName + " / " + Device.ModuleInfo.DeviceId;
@@ -2580,7 +2580,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
                 StatusMessage = "模型推理中";
                 InferenceProgress = 55;
-                InferenceProgressText = useCustomModel ? "异常指数检测" : "异常指数检测";
+                InferenceProgressText = useCustomModel ? "综合指标分类" : "综合指标分类";
                 InferenceRunResult primaryResult = await RunSixBandInferenceAsync(
                     sixBandPackageDir,
                     modelKey,
@@ -2607,12 +2607,12 @@ namespace BRCDAQdemo.Core.ViewModels
                 Top8FeatureImagePath = string.Empty;
 
                 InferenceProgress = 92;
-                InferenceProgressText = "准备突变异音检测";
+                InferenceProgressText = "准备目标检测";
 
                 bool allSuccess = primaryResult.Success;
                 StatusMessage = allSuccess ? "模型推理完成" : "模型推理完成，部分失败";
                 InferenceProgress = 94;
-                InferenceProgressText = "突变异音检测中";
+                InferenceProgressText = "目标检测中";
                 AddLog("当前六段模型推理完成：" + NgZeroMissInferenceResultText + "，分数 " + NgZeroMissInferenceScoreText + "，分段 " + NgZeroMissInferenceThresholdText);
                 if (!primaryResult.Success)
                     AddLog("当前六段模型推理失败：" + primaryResult.Error);
@@ -2631,8 +2631,8 @@ namespace BRCDAQdemo.Core.ViewModels
                     await RunDetrPairAsync(forwardTdms, reverseTdms, cancellationToken);
                     InferenceProgress = 100;
                     bool detectionComplete = DetrResultText == "OK" || DetrResultText == "NG";
-                    InferenceProgressText = !ImpactDetectionPolicy.Enabled ? "分析结束（突变异音已停用）"
-                        : detectionComplete ? "检测完成" : "突变异音检测未完成，请查看日志";
+                    InferenceProgressText = !ImpactDetectionPolicy.Enabled ? "分析结束（目标检测已停用）"
+                        : detectionComplete ? "检测完成" : "目标检测未完成，请查看日志";
                 }
                 if (!ImpactDetectionPolicy.Enabled) ResetDetrResults();
                 SaveInferenceWorkbook(forwardTdms, reverseTdms);
@@ -3638,7 +3638,7 @@ namespace BRCDAQdemo.Core.ViewModels
 
             _sixBandProcess = process;
             _sixBandProcessPackageDir = packageDir;
-            AddLog("异常指数模型预热完毕。");
+            AddLog("综合指标分类预热完毕。");
             return process;
         }
         private async Task<Process> EnsureNormalizedSpectrogramProcessAsync(string packageDir, CancellationToken cancellationToken)

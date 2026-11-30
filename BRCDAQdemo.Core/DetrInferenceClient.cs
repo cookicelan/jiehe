@@ -52,7 +52,7 @@ namespace BRCDAQdemo.Core
                     || (response.ForwardResult != "OK" && response.ForwardResult != "NG")
                     || (response.ReverseResult != "OK" && response.ReverseResult != "NG")
                     || !ValidConfidence(response.ForwardConfidence) || !ValidConfidence(response.ReverseConfidence))
-                    throw new InvalidDataException("突变异音检测返回的结果无效。");
+                    throw new InvalidDataException("目标检测返回的结果无效。");
                 return response;
             }
             catch { ResetProcess(); throw; }
@@ -64,12 +64,12 @@ namespace BRCDAQdemo.Core
         private async Task<Process> EnsureProcessAsync(CancellationToken cancellationToken)
         {
             if (!ImpactDetectionPolicy.Enabled)
-                throw new InvalidOperationException("对照版已停用突变异音模型，不启动检测进程。");
+                throw new InvalidOperationException("对照版已停用目标检测模型，不启动检测进程。");
             if (_disposed) throw new ObjectDisposedException(nameof(DetrInferenceClient));
             if (_process != null && !_process.HasExited) return _process;
             ResetProcess();
             if (!Directory.Exists(PackageDirectory) || Directory.GetFiles(PackageDirectory, "inspection_runtime*.pyd").Length != 1)
-                throw new FileNotFoundException("缺少突变异音检测组件，请完整复制发布目录。");
+                throw new FileNotFoundException("缺少目标检测组件，请完整复制发布目录。");
             var start = new ProcessStartInfo
             {
                 FileName = Environment.GetEnvironmentVariable("BRC_DETR_PYTHON") ?? "python",
@@ -84,20 +84,20 @@ namespace BRCDAQdemo.Core
             var process = new Process { StartInfo = start };
             process.ErrorDataReceived += (_, e) =>
             {
-                if (!string.IsNullOrWhiteSpace(e.Data)) { _lastError = e.Data; _log("突变异音检测组件输出：" + e.Data); }
+                if (!string.IsNullOrWhiteSpace(e.Data)) { _lastError = e.Data; _log("目标检测组件输出：" + e.Data); }
             };
             _lastError = string.Empty;
             _process = process;
             try
             {
-                _log("突变异音检测模型正在载入并预热。");
+                _log("目标检测模型正在载入并预热。");
                 process.Start();
                 AcquisitionDiagnostics.TrackProcess(process, "impact-model");
                 process.BeginErrorReadLine();
                 _ready = await ReadResponseAsync(process, cancellationToken);
-                if (!_ready.Ready) throw new InvalidDataException("突变异音检测模型未完成预热。");
+                if (!_ready.Ready) throw new InvalidDataException("目标检测模型未完成预热。");
                 VerifyIdentity(_ready);
-                _log("突变异音检测模型预热完毕。");
+                _log("目标检测模型预热完毕。");
                 return process;
             }
             catch { ResetProcess(); throw; }
@@ -109,7 +109,7 @@ namespace BRCDAQdemo.Core
             if (string.IsNullOrWhiteSpace(response.ModelFile)
                 || !string.Equals(Path.GetFullPath(response.ModelFile), expected, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(response.Sha256, ModelSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("突变异音检测模型版本不匹配，请使用本次发布指定的模型。");
+                throw new InvalidDataException("目标检测模型版本不匹配，请使用本次发布指定的模型。");
         }
 
         private async Task<DetrResponse> ReadResponseAsync(Process process, CancellationToken cancellationToken)
@@ -121,8 +121,8 @@ namespace BRCDAQdemo.Core
                 {
                     string json = await process.StandardOutput.ReadLineAsync();
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (deadline.IsCancellationRequested) throw new TimeoutException("突变异音检测等待超过120秒，请检查运行环境。");
-                    if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("突变异音检测组件已退出：" + _lastError);
+                    if (deadline.IsCancellationRequested) throw new TimeoutException("目标检测等待超过120秒，请检查运行环境。");
+                    if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("目标检测组件已退出：" + _lastError);
                     using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
                     {
                         var result = (DetrResponse)new DataContractJsonSerializer(typeof(DetrResponse)).ReadObject(stream);

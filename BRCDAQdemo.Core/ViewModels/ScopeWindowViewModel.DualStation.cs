@@ -171,7 +171,7 @@ namespace BRCDAQdemo.Core.ViewModels
                 returnHomeTask = RetractAllCylindersAsync(CancellationToken.None, false);
                 await AnalyzeCapturedPairAsync(forward, reverse, token);
                 if (!await returnHomeTask) throw new InvalidOperationException("本工位复位未完成，禁止开始下一工位。");
-                ActiveStationPanel.LatestResult = "异常指数：" + NgZeroMissInferenceThresholdText + "；突变异音：" + DetrResultText;
+                ActiveStationPanel.LatestResult = "综合指标分类分数：" + NgZeroMissInferenceThresholdText + "；目标检测：" + DetrResultText;
                 StatusMessage = _cycleStation + "工位采集、复位和分析完成";
             }
             finally

@@ -65,7 +65,7 @@ await RunDetr();
 Check(vm.DetrResultText == result.Result && !vm.DetrBusy, "acquisition DETR viewmodel publishes result and images");
 string motorFolder = Path.GetDirectoryName(vm.DetrForwardImagePath)!;
 Check(motorFolder == Path.GetDirectoryName(vm.DetrReverseImagePath)
-    && Path.GetFileName(Path.GetDirectoryName(motorFolder)) == "突变异音检测"
+    && Path.GetFileName(Path.GetDirectoryName(motorFolder)) == "目标检测"
     && Directory.GetDirectories(Path.GetDirectoryName(motorFolder)!).Length == 1,
     "host creates exactly one motor folder under impact detection for the pair");
 Check(vm.NgZeroMissInferenceScoreText == "SVM-unchanged", "DETR success leaves SVM score untouched");
@@ -130,6 +130,6 @@ Check(Directory.GetFiles(input, "*.xlsx", SearchOption.AllDirectories).All(p => 
 Check(vm.NgZeroMissInferenceScoreText == "规则拦截" && vm.DetrResultText == "等待生成",
     "invalid acquisition still skips both models");
 Check(BusinessLogFormatter.Format("六段时域增强模型服务：INFO sklearn initialized") == null, "dependency diagnostics suppressed");
-Check(BusinessLogFormatter.Format("DETR R101已载入") == "突变异音检测模型已载入", "algorithm label translated");
+Check(BusinessLogFormatter.Format("DETR R101已载入") == "目标检测已载入", "algorithm label translated");
 Check(BusinessLogFormatter.Format("训练程序：ModuleNotFoundError: No module named 'ultralytics'")!.Contains("运行组件缺失"), "missing dependency explained in business terms");
 Console.WriteLine("ALL CHECKS PASSED");

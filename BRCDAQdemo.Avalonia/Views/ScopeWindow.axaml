@@ -158,10 +158,10 @@
                     CornerRadius="8"
                     Padding="16,10">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
-                <TextBlock Grid.ColumnSpan="2" Text="异常指数检测" FontWeight="SemiBold" />
+                <TextBlock Grid.ColumnSpan="2" Text="综合指标分类" FontWeight="SemiBold" />
                 <TextBlock Grid.Row="1" Text="结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NgZeroMissInferenceResultText}" FontSize="22" FontWeight="Bold" />
-                <TextBlock Grid.Row="2" Text="异常指数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="2" Text="分数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NgZeroMissInferenceScoreText}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Grid.Row="3" Text="依据" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="3"
@@ -181,7 +181,7 @@
                     Padding="16,10">
               <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="5" ColumnSpacing="10">
                 <TextBlock Grid.ColumnSpan="2"
-                           Text="突变异音检测"
+                           Text="目标检测"
                            FontWeight="SemiBold"
                            TextWrapping="Wrap" />
                 <TextBlock Grid.Row="1" Text="状态" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -239,7 +239,7 @@
 
             <Grid Grid.Column="1" RowDefinitions="Auto,*,*" RowSpacing="8">
               <StackPanel Spacing="4" Margin="8,6">
-                <TextBlock Text="突变异音检测" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="目标检测" FontSize="18" FontWeight="SemiBold" />
                 <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding DetrBusy}" />
               </StackPanel>
               <Grid Grid.Row="1" RowDefinitions="Auto,*">
@@ -565,7 +565,7 @@
             <StackPanel Spacing="12">
               <GroupBox Header="选择模型">
                 <StackPanel Spacing="8">
-                  <TextBlock Text="选择本次历史推理使用的异常指数模型" FontWeight="SemiBold" />
+                  <TextBlock Text="选择本次历史推理使用的综合指标分类" FontWeight="SemiBold" />
                   <TextBox Text="{Binding HistoricalInferenceModelPath}" PlaceholderText="选择模型文件或配套推理程序" />
                   <Button Content="选择模型文件"
                           Click="SelectHistoricalModel_Click"
@@ -695,7 +695,7 @@
               <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="120,*" RowSpacing="8" ColumnSpacing="10" Margin="4">
                 <TextBlock Text="判断结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Column="1" Text="{Binding CustomInferenceResultText}" FontSize="24" FontWeight="Bold" />
-                <TextBlock Grid.Row="1" Text="异常指数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Text="分数" ToolTip.Tip="越高：异常越显著；越低：运行越稳定。" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CustomInferenceScoreText}" TextWrapping="Wrap" />
                 <TextBlock Grid.Row="2" Text="分级结果" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CustomInferenceThresholdText}" TextWrapping="Wrap" />
@@ -833,7 +833,7 @@
 
               <GroupBox Header="模型阈值">
                 <Grid ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="10">
-                  <TextBlock Text="异常指数模型" VerticalAlignment="Center" />
+                  <TextBlock Text="综合指标分类" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="固定分级标准" VerticalAlignment="Center" />
                 </Grid>
               </GroupBox>

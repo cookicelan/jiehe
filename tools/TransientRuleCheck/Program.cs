@@ -300,9 +300,9 @@ Require(XlsxResultWriter.SetManualReview(workbookPath, "NG_规则拦截样本", 
 List<string[]> workbookRows = ReadWorkbookRows(workbookPath);
 Require(workbookRows.Count == 5, "结果表行数异常。 ");
 Require(workbookRows[0].Length == 12
-    && workbookRows[0][5] == "异常指数模型判定"
-    && workbookRows[0][6] == "异常指数模型分数"
-    && workbookRows[0][7] == "突变异音模型判定"
+    && workbookRows[0][5] == "综合指标分类判定"
+    && workbookRows[0][6] == "综合指标分类分数"
+    && workbookRows[0][7] == "目标检测判定"
     && workbookRows[0][10] == "总判定",
     "结果表精简字段位置异常。 ");
 Require(workbookRows[1].Length == 12

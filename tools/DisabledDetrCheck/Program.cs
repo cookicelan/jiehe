@@ -33,7 +33,7 @@ await vm.PreloadInferenceServiceAsync();
 Check(type.GetField("_detrClient", flags)!.GetValue(vm) == null && vm.DetrResultText.Contains("已停用"), "startup does not construct or warm DETR client");
 Check(vm.Title.Contains("对照版"), "comparison state is visible in window title");
 await (Task)type.GetMethod("RunDetrPairAsync", flags)!.Invoke(vm, new object[] { forward, reverse, CancellationToken.None })!;
-Check(type.GetField("_detrClient", flags)!.GetValue(vm) == null && !Directory.Exists(Path.Combine(input, "突变异音检测")), "inference entry skips DETR and creates no images/folders");
+Check(type.GetField("_detrClient", flags)!.GetValue(vm) == null && !Directory.Exists(Path.Combine(input, "目标检测")), "inference entry skips DETR and creates no images/folders");
 using (var guarded = new DetrInferenceClient(_ => { }))
 {
     try { await guarded.WarmupAsync(CancellationToken.None); throw new Exception("Guard did not reject direct access"); }
@@ -67,5 +67,5 @@ var rows = XDocument.Load(stream).Descendants(ns + "row").Select(row => row.Elem
 Check(rows.Length == 4 && rows[1].Length == 12 && rows.Skip(1).All(r => r[7] == "已停用"), "one row per run; workbook explicitly marks disabled model");
 Check(rows[1][10] == "待确认" && rows[2][10] == "待确认" && rows[3][10] == "NG", "disabled model never becomes a false OK; invalid capture retains NG");
 Check(rows[1][5].Contains("OK") && rows[1][5] != "OK", "six-band classification retained");
-Check(!Directory.Exists(Path.Combine(input, "突变异音检测")), "no DETR files generated after complete analysis");
+Check(!Directory.Exists(Path.Combine(input, "目标检测")), "no DETR files generated after complete analysis");
 Console.WriteLine("ALL DISABLED-DETR CHECKS PASSED");

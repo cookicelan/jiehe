@@ -29,7 +29,7 @@ namespace BRCDAQdemo.Core.ViewModels
             if (!ImpactDetectionPolicy.Enabled)
             {
                 ResetDetrResults();
-                AddLog("对照版已停用突变异音模型：不加载、不预热、不推理。");
+                AddLog("对照版已停用目标检测模型：不加载、不预热、不推理。");
                 return;
             }
             try
@@ -43,7 +43,7 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 DetrModelStateText = "载入失败";
                 DetrModelDetailText = ex.Message;
-                AddLog("突变异音检测模型预热失败：" + ex.Message);
+                AddLog("目标检测模型预热失败：" + ex.Message);
             }
         }
 
@@ -60,7 +60,7 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 _detrWorkbookStatus = "已停用";
                 DetrModelStateText = "已停用（对照版）";
-                DetrModelDetailText = "本版仅运行异常指数模型，突变异音模型不启动。";
+                DetrModelDetailText = "本版仅运行综合指标分类，目标检测模型不启动。";
                 DetrResultText = "已停用（对照版）";
                 DetrForwardText = DetrReverseText = "已停用";
             }
@@ -72,7 +72,7 @@ namespace BRCDAQdemo.Core.ViewModels
             {
                 ResetDetrResults();
                 DetrBusy = false;
-                AddLog("对照版跳过突变异音推理。");
+                AddLog("对照版跳过目标检测推理。");
                 return;
             }
             DetrBusy = true;
@@ -80,7 +80,7 @@ namespace BRCDAQdemo.Core.ViewModels
             DetrResultText = "等待生成";
             try
             {
-                string output = Path.Combine(GetCaptureOutputFolder(forward), "突变异音检测",
+                string output = Path.Combine(GetCaptureOutputFolder(forward), "目标检测",
                     SanitizeFileName(BuildPairDataName(forward, reverse)));
                 var result = await DetrClient.InferPairAsync(StationCaptureWriter.AnalysisInput(forward),
                     StationCaptureWriter.AnalysisInput(reverse), output, cancellationToken);
@@ -93,7 +93,7 @@ namespace BRCDAQdemo.Core.ViewModels
                 DetrReverseText = result.ReverseResult;
                 DetrForwardImagePath = result.ForwardImage;
                 DetrReverseImagePath = result.ReverseImage;
-                AddLog("突变异音检测完成：" + result.Result + "；正转 " + DetrForwardText + "；反转 " + DetrReverseText);
+                AddLog("目标检测完成：" + result.Result + "；正转 " + DetrForwardText + "；反转 " + DetrReverseText);
                 if (!string.IsNullOrWhiteSpace(result.Warning)) AddLog(result.Warning);
             }
             catch (OperationCanceledException)
@@ -108,7 +108,7 @@ namespace BRCDAQdemo.Core.ViewModels
                 DetrResultText = "等待生成";
                 DetrForwardText = DetrReverseText = "检测失败";
                 DetrModelDetailText = ex.Message;
-                AddLog("突变异音检测失败：" + ex.Message);
+                AddLog("目标检测失败：" + ex.Message);
             }
             finally { DetrBusy = false; }
         }

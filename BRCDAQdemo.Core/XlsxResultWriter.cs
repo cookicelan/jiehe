@@ -19,11 +19,11 @@ namespace BRCDAQdemo.Core
             "电机型号",
             "产线",
             "电机系列",
-            "异常指数模型判定",
-            "异常指数模型分数",
-            "突变异音模型判定",
-            "突变异音正转判定",
-            "突变异音反转判定",
+            "综合指标分类判定",
+            "综合指标分类分数",
+            "目标检测判定",
+            "目标检测正转判定",
+            "目标检测反转判定",
             "总判定",
             "人工复判"
         };
@@ -162,13 +162,13 @@ namespace BRCDAQdemo.Core
                         GetByHeader(row, headerMap, "产线"),
                         GetByHeader(row, headerMap, "电机系列"),
                         GetByHeader(row, headerMap, "规则判定", "突变异音规则结果", "突变规则结果"),
-                        GetByHeader(row, headerMap, "异常指数模型判定", "模型判定", "当前六段模型分段结果", "当前六段模型结果"),
-                        GetByHeader(row, headerMap, "异常指数模型分数", "模型分数", "当前六段模型分数"),
+                        GetByHeader(row, headerMap, "综合指标分类判定", "异常指数模型判定", "模型判定", "当前六段模型分段结果", "当前六段模型结果"),
+                        GetByHeader(row, headerMap, "综合指标分类分数", "异常指数模型分数", "模型分数", "当前六段模型分数"),
                         GetByHeader(row, headerMap, "总判定"),
                         GetByHeader(row, headerMap, "人工复判"),
-                        GetByHeader(row, headerMap, "突变异音模型判定"),
-                        GetByHeader(row, headerMap, "突变异音正转判定"),
-                        GetByHeader(row, headerMap, "突变异音反转判定"));
+                        GetByHeader(row, headerMap, "目标检测判定", "突变异音模型判定"),
+                        GetByHeader(row, headerMap, "目标检测正转判定", "突变异音正转判定"),
+                        GetByHeader(row, headerMap, "目标检测反转判定", "突变异音反转判定"));
                 }
                 else if (row.Length >= 13)
                 {
@@ -453,6 +453,11 @@ namespace BRCDAQdemo.Core
             {
                 string header = (headerRow[i] ?? string.Empty).Trim();
                 if (Headers.Contains(header)
+                    || header == "异常指数模型判定"
+                    || header == "异常指数模型分数"
+                    || header == "突变异音模型判定"
+                    || header == "突变异音正转判定"
+                    || header == "突变异音反转判定"
                     || header == "数据名称"
                     || header == "标签"
                     || header == "训练标签"

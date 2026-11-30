@@ -326,7 +326,7 @@ public partial class ScopeWindow : Window, IDirectionalWaveformRenderer
                 AllowMultiple = false,
                 FileTypeFilter = new[]
                 {
-                    new FilePickerFileType("六段模型或推理程序") { Patterns = new[] { "*.joblib", "*.exe", "*.py" } },
+                    new FilePickerFileType("综合指标分类模型或推理程序") { Patterns = new[] { "*.joblib", "*.exe", "*.py" } },
                     FilePickerFileTypes.All
                 }
             });

@@ -4,8 +4,11 @@ using BRCDAQdemo.Core;
 
 string output = Path.GetFullPath(args[0]);
 Directory.CreateDirectory(output);
+if (BusinessLogFormatter.Format("SVM分数 0.12") != "综合指标分类分数 0.12"
+    || BusinessLogFormatter.Format("DETR R101已载入") != "目标检测已载入")
+    throw new Exception("模型显示名称未按业务名称转换。");
 XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-string[] headers = { "数据名字", "原始标签", "电机型号", "产线", "电机系列", "异常指数模型判定", "异常指数模型分数", "突变异音模型判定", "突变异音正转判定", "突变异音反转判定", "总判定", "人工复判" };
+string[] headers = { "数据名字", "原始标签", "电机型号", "产线", "电机系列", "综合指标分类判定", "综合指标分类分数", "目标检测判定", "目标检测正转判定", "目标检测反转判定", "总判定", "人工复判" };
 void Check(bool ok, string message)
 {
     if (!ok) throw new Exception(message);

@@ -24,9 +24,9 @@ namespace BRCDAQdemo.Core
             }
 
             string text = message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)[0];
-            text = Regex.Replace(text, @"(?:RT[- ]?)?DETR(?:[ _.-]*(?:ResNet)?R?101)?", "突变异音检测模型", RegexOptions.IgnoreCase);
-            text = Regex.Replace(text, @"SVM\s*分数", "异常指数", RegexOptions.IgnoreCase);
-            text = Regex.Replace(text, @"SVM", "异常指数模型", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"(?:RT[- ]?)?DETR(?:[ _.-]*(?:ResNet)?R?101)?", "目标检测", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"SVM\s*分数", "综合指标分类分数", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"SVM", "综合指标分类", RegexOptions.IgnoreCase);
             text = text.Replace("六段时域增强模型", "异常指数模型")
                 .Replace("自训练六段阈值模型", "自训练异常指数模型")
                 .Replace("自训练六段模型", "自训练异常指数模型")
@@ -39,15 +39,18 @@ namespace BRCDAQdemo.Core
                 .Replace("DC ", "直流偏移 ")
                 .Replace("AC RMS ", "有效振幅 ")
                 .Replace("AC P95 ", "常见振幅 ")
-                .Replace("AC Peak ", "峰值 ")
-                .Replace("分数 ", "异常指数 ");
+                .Replace("AC Peak ", "峰值 ");
             text = Regex.Replace(text, @"[A-Za-z]:[\\/][^\r\n；，""<>]*?\.(?:pyc|py|joblib|pth)\b", "模型文件", RegexOptions.IgnoreCase);
             text = Regex.Replace(text, @"[A-Za-z_][A-Za-z0-9_.-]*\.(?:pyc|py|joblib|pth)\b", "模型文件", RegexOptions.IgnoreCase);
             text = Regex.Replace(text, @"[；，]?\s*(?:SHA256|设备|device)\s*[:=：].*$", "", RegexOptions.IgnoreCase);
             text = Regex.Replace(text, @"cuda(?::\d+)?|resnet\d+|rtdetr|sklearn|ultralytics", "运行组件", RegexOptions.IgnoreCase);
             if (Regex.IsMatch(text, "ModuleNotFoundError|No module named", RegexOptions.IgnoreCase))
                 return "模型运行组件缺失，请运行发布目录中的环境安装工具。";
-            return text;
+            return text.Replace("异常指数模型", "综合指标分类")
+                .Replace("异常指数", "综合指标分类分数")
+                .Replace("突变异音检测模型", "目标检测")
+                .Replace("突变异音检测", "目标检测")
+                .Replace("突变异音模型", "目标检测");
         }
     }
 }
