@@ -75,10 +75,10 @@
           <TextBlock Text="产线号码" /><TextBox Text="{Binding ProductionLine, Mode=TwoWay}" Width="600" />
           <TextBlock Text="系列" /><TextBox Text="{Binding Series, Mode=TwoWay}" />
           <TextBlock Text="电机型号" /><TextBox Text="{Binding MotorModel, Mode=TwoWay}" />
-          <CheckBox Content="启用 SVM 联合分析与最终判定（关闭后为仅采集听音，仍展示 Algocade 图片结果）" IsChecked="{Binding FullAnalysis, Mode=TwoWay}" />
+          <CheckBox Content="启用 综合指标分类 联合分析与最终判定（关闭后为仅采集听音，仍展示 Algocade 图片结果）" IsChecked="{Binding FullAnalysis, Mode=TwoWay}" />
           <TextBlock Text="手动联调换向等待 / 秒（真实时序以 PLC 为准）" /><NumericUpDown Value="{Binding ChangeoverSeconds, Mode=TwoWay}" Minimum="0" Maximum="600" />
           <TextBlock Text="数据根目录" /><TextBox Text="{Binding StorageRoot, Mode=TwoWay}" />
-          <TextBlock Text="SVM 使用的 Python 路径或命令（Algocade 运行不依赖此设置）" /><TextBox Text="{Binding PythonExe, Mode=TwoWay}" />
+          <TextBlock Text="综合指标分类 使用的 Python 路径或命令（Algocade 运行不依赖此设置）" /><TextBox Text="{Binding PythonExe, Mode=TwoWay}" />
           <TextBlock Text="先断开采集再保存；目录与 Python 路径修改后重启生效。" Foreground="#9A6510" />
           <Button Content="保存设置" Command="{Binding SaveSettingsCommand}" />
         </StackPanel></ScrollViewer>
@@ -91,6 +91,6 @@
         </Grid>
       </Border>
     </Grid>
-    <Border Grid.Row="5" Background="#344352" Padding="12,3"><TextBlock Text="单工程 CH1 / CH2 · 听音覆盖正转、换向等待、反转 · SVM 为正反转联合判定 · 设备动作由外部 PLC 独立执行" Foreground="#D6DFE9" FontSize="12" /></Border>
+    <Border Grid.Row="5" Background="#344352" Padding="12,3"><TextBlock Text="单工程 CH1 / CH2 · 听音覆盖正转、换向等待、反转 · 综合指标分类 为正反转联合判定 · 设备动作由外部 PLC 独立执行" Foreground="#D6DFE9" FontSize="12" /></Border>
   </Grid>
 </Window>

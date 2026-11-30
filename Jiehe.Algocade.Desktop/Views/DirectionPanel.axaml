@@ -3,7 +3,7 @@
     <Grid ColumnDefinitions="*,Auto,Auto,Auto">
       <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
       <TextBlock Grid.Column="1" Text="{Binding ImageStatus, StringFormat=图片推理：{0}}" Margin="8,0" VerticalAlignment="Center" />
-      <TextBlock Grid.Column="2" Text="{Binding SvmStatus, StringFormat=SVM：{0}}" ToolTip.Tip="{Binding SvmDetail}" Margin="8,0" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="2" Text="{Binding SvmStatus, StringFormat=综合指标分类：{0}}" ToolTip.Tip="{Binding SvmDetail}" Margin="8,0" VerticalAlignment="Center" />
       <Button Grid.Column="3" Content="放大" Click="ExpandImage" Padding="8,2" />
     </Grid>
     <Border Grid.Row="1" Background="#101E30" BorderBrush="#3B4B61" BorderThickness="1"><Grid><TextBlock Text="{Binding ImageStatus}" Foreground="#A2B1C6" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" /><Image Source="{Binding Image}" Stretch="Uniform" /></Grid></Border>
